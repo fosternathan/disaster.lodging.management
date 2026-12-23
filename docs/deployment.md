@@ -7,6 +7,10 @@ parameters and manual steps are in [`infra/README.md`](../infra/README.md).
 > [Entra app registrations](#entra-app-registrations-terraform)), but it has not yet been verified end to end in a deployed
 > environment. Verify authentication and role authorization before storing production data.
 
+## Turning deploys on
+
+Deploys are off until the repository variable `DEPLOY_ENABLED` is `true` (**Settings → Secrets and variables → Actions → Variables**). It must be a repository variable, not an environment one. Without it, the publish and deploy jobs are skipped, including on a manual run, and only the checks run. Before turning it on, set up the secrets and variables below and let this repository publish to its GitHub container package.
+
 ## Pipeline — `.github/workflows/deploy.yml` ("Test and deploy")
 
 | Job | Runs on | What it does |
