@@ -1,0 +1,29 @@
+# Settings
+
+Admin-only information page (`/settings`). Non-admins see an *Admin access required* message.
+
+Settings is a table of the application's stored settings, each with an edit button. Settings that decided who may sign in are
+no longer here: people and their roles are on the [Users](sign-in-and-users.md) page. The Administrators list, the Edit Group and
+the Read-Only Group were removed from this table.
+
+| Setting | What it is |
+|---|---|
+| DR Reservation Email To | Address that receives Disaster Response lodging emails |
+| DR Users Group | Entra ID group (object ID) whose members get the DR User role, for Microsoft sign-in |
+| Requestor Groups | Optional Entra ID group object IDs (separated by `;`) that narrow the Requestor drop-down on a lodging request; blank lists everyone in the tenant |
+| Email From | The sender address for outbound email, including sign-in codes and invitations |
+| Mailbox Import Enabled / Poll Minutes | Whether, and how often, the staff request mailbox is checked |
+| PandaDoc templates and hotel recipient role | Templates for contract and amendment signing documents |
+
+Credentials (SMTP, mailbox sign-in, PandaDoc API key) are not here; they are environment configuration in Key Vault.
+
+The page changes stored settings only when an admin saves a row.
+
+## Lookups
+
+Each Payment Method has two options that decide what a contract paid that way asks for: **Is a card** (last four digits and funded amount) and **Requires a description** (PO # or other details). Direct Bill starts with a description and Credit Card as a card; a method can have both or neither.
+
+Admins manage the drop-down lists (Reservation Type, Request Type, Payment Method and the rest) on the **Lookups** page. A value
+can be renamed, reordered or hidden; "deleting" one only hides it from new selections. Values the application logic depends on
+cannot be hidden, only renamed: *Other* (pet type), both payment methods, the 24 and 48 hour cancellation policies, the
+Client and Staff reservation types, and every built-in Request Type and Lodging Request Status.

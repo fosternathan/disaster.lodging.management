@@ -1,0 +1,30 @@
+/** Documents and links queued on the Contract screen. Nothing is written until the Contract's Save is clicked. */
+export interface ContractAttachmentChanges {
+  uploads: { file: File; adminOnly: boolean }[];
+  removedDocumentIds: number[];
+  newLinks: { name: string; url: string; adminOnly: boolean }[];
+  removedLinkIds: number[];
+}
+
+export const NO_ATTACHMENT_CHANGES: ContractAttachmentChanges = {
+  uploads: [],
+  removedDocumentIds: [],
+  newLinks: [],
+  removedLinkIds: [],
+};
+
+/** The writes the Contract screen needs; the page passes in the mutations it already has. */
+export interface ContractAttachmentApi {
+  uploadDocument: (args: { contractId: number; file: File; adminOnly: boolean }) => Promise<unknown>;
+  deleteDocument: (args: { contractId: number; documentId: number }) => Promise<unknown>;
+  createLink: (args: { contractId: number; name: string; url: string; adminOnly: boolean }) => Promise<unknown>;
+  deleteLink: (args: { contractId: number; linkId: number }) => Promise<unknown>;
+}
+
+/** Writes the queued changes in order: removals first, then additions. Stops at the first failure so the error is shown. */
+export async function applyContractAttachments(contractId: number, changes: ContractAttachmentChanges, api: ContractAttachmentApi): Promise<void> {
+  for (const documentId of changes.removedDocumentIds) await api.deleteDocument({ contractId, documentId });
+  for (const linkId of changes.removedLinkIds) await api.deleteLink({ contractId, linkId });
+  for (const upload of changes.uploads) await api.uploadDocument({ contractId, file: upload.file, adminOnly: upload.adminOnly });
+  for (const link of changes.newLinks) await api.createLink({ contractId, ...link });
+}

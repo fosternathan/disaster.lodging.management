@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The PandaDoc implementation of IDocumentSigningProvider. Depends only on the Application abstractions,
+       so it can be removed or replaced by another signing tool's library without touching anything else. -->
+  <ItemGroup>
+    <ProjectReference Include="..\LodgingOps.Application\LodgingOps.Application.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

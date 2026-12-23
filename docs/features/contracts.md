@@ -1,0 +1,176 @@
+# Contracts
+
+Hotel contracts and their amended versions (`/contracts`). Each contract is with **one hotel** for **one Disaster Response** and can
+cover **many Lodging Requests**.
+
+## Availability vs. signed status
+
+Two separate ideas appear on every contract:
+
+| | Meaning | Values |
+|---|---|---|
+| **Availability** | Is the contract live right now? Derived from its dates and its Disaster Response | `Active`, `Inactive` (dates not current), `Archived` (its Disaster Response is Closed) |
+| **Signed Status** | The e-signature lifecycle | `Draft`, `Sent`, `Executed`, `Error`, `Voided` |
+
+A contract can be *Executed* and still *Inactive* (it has not started) or *Archived* (its DR closed).
+
+## The grid
+
+Contracts are grouped by **Contract Id**: the contract is the parent row and its amendment history nests underneath it.
+Columns include Contract Id, Contract Version, Change Description, Request Id, **VCN Number** (the VCNs of the staff requests on the
+contract, comma-separated), Hotel, Disaster Response, Start / End Date, Nbr. Lodging Requests, Availability and Signed Status. It supports the same sorting, per-column filters, resizing, column
+visibility and CSV export as every grid (see [Data grids](data-grids.md); it is hand-built with the same toolbar because of the nesting).
+
+- **Filters:** Availability, Disaster Response and Signed Status, each with *Select all* / *Clear all*. Only **Active** contracts are
+  shown by default; Inactive and Archived are one change of the Availability filter away. The Home tiles open this screen pre-filtered to Active or Inactive.
+- **Expand all / Collapse all** controls the amendment history.
+- The **Hotel** and **Disaster Response** cells link to those records (with a *Back to Contracts* breadcrumb).
+- Row actions: **View** (read-only), **Edit**, **Delete**, **Amend**, **Generate** (send for signature) and expand/collapse history.
+
+## The contract dialog
+
+| Tab | Contents |
+|---|---|
+| Details | Disaster Response, Hotel, Start and End Date |
+| Hotel | Single / Double / ADA / Conference room counts and their rates |
+| Terms | Two columns. First: Reservation Type (Client / FTAP / Staff / OC, from the Reservation Type lookup), Cancellation Policy (24 / 48 / 72 / 73+ hours); second: Payment Method with the fields it asks for (**PO # / Details**; card last four and funded amount), **Confirmation Number** (the hotel's), Daily and One-Time Pet Fee, Daily Parking Fee, Daily Tax Rate, Notes |
+| Lodging Requests | Which requests this contract covers. A **staff** contract (Reservation Type *Staff*) can only have staff requests (no client); client requests belong on client contracts. The picker hides client requests for a staff contract and the API rejects them. It shows each request's VCN Number beside its Request Id (a dash when it has none) and can be searched by it |
+| Documents | Upload, download and delete files — PDF, DOC, DOCX, XLSX or PNG |
+| Links | Named external URLs |
+
+Which billing fields appear depends on the payment method's options on the [Lookups](settings.md#lookups) page: **Is a card** asks for Card Last Four and Card Funded Amount, **Requires a description** asks for **PO # / Details**. Both fields are optional, and saving clears whatever the chosen method does not ask for. Amendments carry both numbers forward.
+
+Whether pets are allowed is copied from the hotel when the contract is created. Documents are stored on local disk in development and in Azure Blob Storage when configured.
+
+## Taxes
+
+On the contract's **Hotel** tab:
+
+- **Default daily tax** is the contract-wide daily tax per room per night; it is 0 when none is entered.
+- Each room row has its own **Daily Tax** between Rate and Total. Leave it empty to use the default daily tax; an entered amount, including 0, replaces it for that room type only. The row Total is rooms x (rate + daily tax).
+- **Additional Taxes** adds as many extra taxes as needed (city, state, local, ...). Each picks a **Tax Type** from the Tax Type lookup (admins manage it on the Lookups page with **New Tax Type**) and a flat amount per room per night, which is added to **every** room type.
+
+A room type's daily tax is therefore its own tax (or the contract rate) plus all additional taxes. The per-night cost is each room type's `count x (rate + daily tax)` summed (conference rooms included), and the contract total is that times the number of nights. The form, the contract document values (`SingleRoomTaxAmount`, `SingleRoomTaxStatus`, `TotalContractValue`, ...) and amendments all use the same rule; an amendment starts with the previous version's taxes.
+
+## Reservation Report
+
+**Reservation Report** (button at the left of the contract dialog's footer, for an existing contract) shows the report for *that* contract: its
+hotel (a contract has one), room counts, rates, dates and cancellation policy, with totals, the DR, the contract id and version, and the
+requests on it. The contract's **Confirmation Number**, when entered, prints under the hotel's address as `Conf #: …`; the PO number is
+not on the report. A staff request shows as `<Request Id>:<VCN>` (for example `123-26-0002:123-0002`). The PDF header uses the site's
+theme colour (blue in Test, teal in Production). The dialog offers:
+
+| Action | Who | What it does |
+|---|---|---|
+| **Download** | Everyone | Saves `DR_<DR #>_<mmddyyyy_hhmmss>.pdf` |
+| **Email** | Editors (Full Access, Admin) | Sends the PDF to the `DRResEmailTo` setting, from the `EmailFrom` mailbox, over SMTP (see below) |
+| **Attach to Contract** | Editors | Saves the PDF as a contract document |
+
+The PDF is built in the browser (`jspdf`, loaded only when needed). Email needs `DRResEmailTo` and `EmailFrom` filled in (Settings page)
+plus a working transport; otherwise it reports "Unable to send email report." Download and Attach need neither.
+
+### Email
+
+Email is always sent by the API over SMTP, never by the browser. The SMTP host, port, username and password are not on the Settings
+page: they are kept in the environment's Key Vault (`Email--SmtpHost`, `Email--SmtpPort`, `Email--SmtpUsername`, `Email--SmtpPassword`),
+set with [`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1). Locally they are `Email:SmtpHost` and similar in user-secrets.
+The API reads them at startup, so restart it after changing one. Host examples: `live.smtp.mailtrap.io` to deliver,
+`sandbox.smtp.mailtrap.io` for a testing inbox. The port defaults to 587 (STARTTLS); 465 uses implicit TLS. With Mailtrap,
+`EmailFrom` (on the Settings page) must be an address on a verified sending domain.
+
+**Emailing the report completes the contract's fulfilled Lodging Requests** (only once the email has been sent):
+
+- A request other than a New one is completed straight away.
+- A New client request is completed when its assigned Single, Double and ADA rooms cover the rooms asked for.
+- Staff rooms are never assigned, so New staff requests are covered by the contract's own Single, Double and ADA rooms. Requests already Completed keep their rooms, then the oldest is filled first.
+- Conference rooms do not count, and Cancelled requests are not changed.
+
+## Contract document in PandaDoc
+
+**Admins only**, and only for a **Draft** contract with no document yet. The **Generate contract** action creates the contract's
+document in PandaDoc from a template: the contract's values fill the template's tokens (`Contract.Id`, `Hotel.Name`,
+`Rooms.Single.Count`, `Rooms.Single.Rate`, `Contract.StartDate`, ... — see `ContractSigningTokens`) and the hotel's contact email,
+if it has one, is added as a recipient. The PandaDoc document id is saved as the contract's envelope ID and an **admin-only link**
+named *PandaDoc* is added to the contract's Links, opening the document straight in PandaDoc. The document is created, not sent;
+sending it is done in PandaDoc, so the contract stays *Draft*.
+
+Before creating, the app reads the template's real variables, fields and roles and fills each one it has a value for, matching names
+loosely: case, spaces and punctuation are ignored, and the group can be left off when unambiguous (`Hotel Name`, `hotel_name` and
+`Hotel.Name` all fill; `Start Date` fills `Contract.StartDate`; a bare `Name` is ambiguous and is not filled). Anything it could not fill,
+and a missing signer (the hotel needs a contact email), is listed in a warning after generating. `GET /api/signing/templates/{id}`
+shows a template's exact names.
+
+If PandaDoc rejects the call (bad key, unknown template, a recipient role the template lacks, ...) the contract is set to *Error* with
+the message shown on it; fix the cause and run **Generate contract** again.
+
+Generating requires the contract to have a hotel and at least one lodging request assigned (otherwise the call returns 409).
+
+The template-named values follow the contract templates' own spellings (`SingleRoomCount`, `SingleRoomRate`, `SingleRoomTaxAmount`,
+`SingleRoomTaxStatus`, `TotalContractValue`, `NbrContractWeeks`, ...). Rules worth knowing:
+
+- A room type the contract doesn't have (count 0) shows `0.00` for its rate and its daily tax, and `tax exempt` as its status.
+- For a room type in use, `...TaxStatus` is `tax exempt` when it has no daily tax, otherwise `plus tax`.
+- Per-night cost = every room type's `count x (rate + its daily tax)` (see Taxes above).
+  `TotalContractValue` = per-night cost x nights; the contract form's grand total uses the same equation. `NbrContractWeeks` is the number of nights.
+- Amendments: `AmendedContractNumber` is the amendment's own request id and `ContractNbr` is always the contract's version 0 (e.g. `42-0`). `AdditionalNotes` is the text typed in the Generate popup.
+- The document is named `Contract for Emergency Disaster Lodging {Request Id}`, or `... Lodging Amendment {Request Id}` for an amendment.
+- **Dropdowns and checkboxes need a merge field.** PandaDoc's API fills a field only by its *merge field* name (verified: sending the field id does nothing). In the template editor, set each field's merge field to the name the app uses (e.g. `SingleRoomTaxStatus`, `IsExtension`); a field without one is listed in the warning after generating and stays blank. Dropdown values must match an option label exactly (`tax exempt` / `plus tax`).
+
+### Removing the document
+
+Once a draft exists, the **Generate** icon becomes **Remove the signing document** (admins, Draft or Error contracts). After a confirmation it
+archives the draft in PandaDoc (`DELETE documents/{id}` - PandaDoc has no separate archive call; a document already gone counts as done),
+removes the admin-only link, clears the envelope ID and error, and sets an Error contract back to Draft. If PandaDoc refuses, the contract is
+left unchanged and the error is shown. Removing also clears the saved PandaDoc status.
+
+### PandaDoc status in the grid
+
+The contracts grid has a **PandaDoc Status** column (Draft, Sent, Viewed, Waiting approval, Approved, Completed, Declined, ...). When the grid
+opens, and every 5 minutes while it stays open, it calls `POST /api/contracts/refresh-signing-status`, which reads each contract's document
+from PandaDoc and saves the status on the contract (`SigningStatus`, `SigningStatusCheckedAtUtc`). Rules:
+
+- A contract with **no document** yet is skipped.
+- A document that is **Completed** is skipped from then on, since it can't change again.
+- A document PandaDoc can't return (deleted there, or a placeholder id) is counted as failed and keeps its last status; the other contracts are still checked.
+- Amendment rows show a dash; the status belongs to the contract version that holds the document.
+
+The response is `{ checked, skipped, failed }`. The status is also on `GET /api/contracts` as `signingStatus`.
+
+The PandaDoc API key is kept in Key Vault (`DocumentSigning--ApiKey`), set with [`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1);
+it is never on the Settings page. The Settings page holds the templates: `DocumentSigningContractTemplateId` (the template for the initial
+contract, version 0), `DocumentSigningAmendmentTemplateId` (the template for an amendment, version 1 or later), and
+`DocumentSigningRecipientRole` (the template role the hotel contact is assigned to; it must match the role name on both templates; defaults
+to `Hotel`).
+
+Admins can also read PandaDoc through `GET /api/signing/templates`, `/api/signing/documents?search=` and `/api/signing/documents/{id}`,
+and create from a specific template with `POST /api/contracts/{id}/signing-document` `{ "templateId": "..." }`.
+
+### Swapping the signing tool
+
+The API only uses `IDocumentSigningProvider` (`LodgingOps.Application`). PandaDoc is one implementation, in its own library
+(`LodgingOps.Signing.PandaDoc`) that references nothing but the Application project. To use another tool, add a library that
+implements `IDocumentSigningProvider`, add a case for it in the `DocumentSigning:Provider` switch in `Program.cs`, and set that
+configuration value (default `PandaDoc`). The settings, endpoints, tokens, contract link and UI do not change.
+
+> The old placeholder `send-for-signature` endpoint (fake envelope ID) has been removed. Tracking a document's signed/declined state
+> back from PandaDoc (webhooks) is not built yet.
+
+## Amendments
+
+An amendment is a new version of a contract (same Contract Id, next version) with a **Change Description**, created when an
+Extension or Cancellation changes an executed contract.
+
+- **Amend** a contract: choose *Extension* or *Cancellation*, link an existing request or let the app **generate a Request ID**
+  (requests are filtered by Disaster Response and operation), set the effective date and any room reductions.
+  Extensions can extend the stay and reduce rooms; **adding rooms requires a new Contract**.
+- **Date rules** (same as the original Power Apps app): an *Extension* starts at the current end date (locked) and must end after
+  it; a *Cancellation* must start on or after the current start date and before the current end date, and cannot end after it.
+- **What an amendment does:** the previous version's End Date is set to the new Start Date; the new version keeps the previous
+  version's Signed Status; every Lodging Request on the previous version moves to the new version; and the amendment's own request is
+  dated today, records the room change as its assigned rooms, and is marked *In Progress*.
+- Each amendment has its own ID, `{ContractId}-A{n}`, its own date range, availability and signed status, and can be edited or deleted.
+- Amendments are normally produced from the Lodging Request's [Cancel or Extend](lodging-requests.md#cancel-or-extend) action.
+
+A Lodging Request newly attached to a contract becomes *In Progress* (a Completed or Cancelled one keeps its status).
+
+Deleting a contract is refused while it still has Lodging Requests attached.

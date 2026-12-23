@@ -1,0 +1,36 @@
+# .NET
+api/**/bin/
+api/**/obj/
+.nuget-restore-home/
+.gh-config/
+results/
+*.user
+
+# Node / React
+web/node_modules/
+web/dist/
+web/.vite/
+results/
+
+# Env / secrets
+**/appsettings.Development.json
+**/.env
+**/.env.local
+
+# Editor / OS
+.vs/
+.vscode/
+*.swp
+.DS_Store
+
+# Data Protection key ring and local contract documents (development)
+api/LodgingOps.Api/App_Data/
+
+# Test coverage output
+web/coverage/
+
+# Power Automate plugin working folder
+.flowagent/
+
+# Kept private
+docs/security-backlog.md

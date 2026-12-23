@@ -1,0 +1,197 @@
+using LodgingOps.Application.Abstractions;
+using LodgingOps.Domain.Common;
+using LodgingOps.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace LodgingOps.Infrastructure.Persistence;
+
+public class ApplicationDbContext : DbContext, IApplicationDbContext
+{
+    private readonly ICurrentUserService _currentUser;
+
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ICurrentUserService currentUser)
+        : base(options)
+    {
+        _currentUser = currentUser;
+    }
+
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+    public DbSet<SecurityLogEntry> SecurityLog => Set<SecurityLogEntry>();
+    public DbSet<RoleDefinition> RoleDefinitions => Set<RoleDefinition>();
+    public DbSet<RoleScreenAccess> RoleScreenAccess => Set<RoleScreenAccess>();
+    public DbSet<ImportLogEntry> ImportLog => Set<ImportLogEntry>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<LookupValue> LookupValues => Set<LookupValue>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<AppUser> AppUsers => Set<AppUser>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<EmailSignInCode> EmailSignInCodes => Set<EmailSignInCode>();
+
+    public DbSet<DisasterResponse> DisasterResponses => Set<DisasterResponse>();
+    public DbSet<DisasterResponseFeatureFlag> DisasterResponseFeatureFlags => Set<DisasterResponseFeatureFlag>();
+    public DbSet<DisasterResponseUser> DisasterResponseUsers => Set<DisasterResponseUser>();
+    public DbSet<LodgingRequestIntake> LodgingRequestIntakes => Set<LodgingRequestIntake>();
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Hotel> Hotels => Set<Hotel>();
+    public DbSet<Contract> Contracts => Set<Contract>();
+    public DbSet<ContractAmendment> ContractAmendments => Set<ContractAmendment>();
+    public DbSet<ContractDocument> ContractDocuments => Set<ContractDocument>();
+    public DbSet<ContractLink> ContractLinks => Set<ContractLink>();
+    public DbSet<ContractLodgingRequest> ContractLodgingRequests => Set<ContractLodgingRequest>();
+    public DbSet<ContractTax> ContractTaxes => Set<ContractTax>();
+    public DbSet<LodgingRequest> LodgingRequests => Set<LodgingRequest>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+    }
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        // Added entities don't have a real (identity) Id until after the insert,
+        // so audit capture happens in two phases: Modified/Deleted before save
+        // (their Id is already known), Added after save (once Id is assigned).
+        var tracked = ChangeTracker.Entries<AuditableEntity>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+
+        StampTimestamps(tracked);
+
+        var addedEntries = tracked.Where(e => e.State == EntityState.Added).ToList();
+        var modifiedOrDeletedEntries = tracked.Where(e => e.State != EntityState.Added).ToList();
+
+        var preSaveAudits = BuildAuditEntries(modifiedOrDeletedEntries);
+        if (preSaveAudits.Count > 0)
+        {
+            await AuditLog.AddRangeAsync(preSaveAudits, cancellationToken);
+        }
+
+        // Inserts need two saves (the audit rows need the new identity values), so run them in one transaction:
+        // either the data and all of its audit rows are saved, or none are. Providers without transactions
+        // (the in-memory test provider) just save twice.
+        await using var transaction = addedEntries.Count > 0 && Database.IsRelational() && Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var result = await base.SaveChangesAsync(cancellationToken);
+
+        if (addedEntries.Count > 0)
+        {
+            var postSaveAudits = BuildAuditEntries(addedEntries, treatAsAdded: true);
+            if (postSaveAudits.Count > 0)
+            {
+                await AuditLog.AddRangeAsync(postSaveAudits, cancellationToken);
+                result += await base.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    private static readonly HashSet<string> StampFieldNames =
+    [
+        nameof(AuditableEntity.CreatedAtUtc),
+        nameof(AuditableEntity.CreatedBy),
+        nameof(AuditableEntity.ModifiedAtUtc),
+        nameof(AuditableEntity.ModifiedBy),
+    ];
+
+    /// <summary>Sets Created/Modified stamps; these are metadata, not business fields, so they're excluded from the audit diff itself.</summary>
+    private void StampTimestamps(IEnumerable<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<AuditableEntity>> trackedEntries)
+    {
+        var now = DateTime.UtcNow;
+        var user = _currentUser.UserName;
+
+        foreach (var entry in trackedEntries)
+        {
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedAtUtc = now;
+                entry.Entity.CreatedBy = user;
+            }
+
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                entry.Entity.ModifiedAtUtc = now;
+                entry.Entity.ModifiedBy = user;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Field-level audit capture: for every tracked AuditableEntity that's being
+    /// added/modified/deleted, record one AuditLogEntry per changed scalar property.
+    /// This is what gives parity with SharePoint's per-field version history.
+    /// </summary>
+    private List<AuditLogEntry> BuildAuditEntries(
+        IEnumerable<Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<AuditableEntity>> trackedEntries,
+        bool treatAsAdded = false)
+    {
+        var now = DateTime.UtcNow;
+        var changedBy = _currentUser.UserName;
+        var entries = new List<AuditLogEntry>();
+
+        foreach (var entry in trackedEntries)
+        {
+            // After the first SaveChanges, an Added entity's state flips to Unchanged,
+            // so treatAsAdded carries the original intent through for the second pass.
+            var effectiveState = treatAsAdded ? EntityState.Added : entry.State;
+            var entityName = entry.Entity.GetType().Name;
+
+            foreach (var property in entry.Properties)
+            {
+                if (property.Metadata.Name == nameof(AuditableEntity.Id) || property.Metadata.Name == "RowVersion" || StampFieldNames.Contains(property.Metadata.Name))
+                    continue;
+
+                string? oldValue = null;
+                string? newValue = null;
+
+                switch (effectiveState)
+                {
+                    case EntityState.Added:
+                        newValue = property.CurrentValue?.ToString();
+                        if (newValue is null)
+                            continue;
+                        break;
+                    case EntityState.Deleted:
+                        oldValue = property.OriginalValue?.ToString();
+                        break;
+                    case EntityState.Modified:
+                        if (!property.IsModified)
+                            continue;
+                        oldValue = property.OriginalValue?.ToString();
+                        newValue = property.CurrentValue?.ToString();
+                        if (oldValue == newValue)
+                            continue;
+                        break;
+                    default:
+                        continue;
+                }
+
+                // Secret settings (SMTP password, API token) are audited without their values.
+                if (entry.Entity is AppSetting setting && property.Metadata.Name == nameof(AppSetting.Value) && AppSettingKeys.IsSecret(setting.Key))
+                {
+                    oldValue = oldValue is null ? null : "(hidden)";
+                    newValue = newValue is null ? null : "(hidden)";
+                }
+
+                entries.Add(new AuditLogEntry
+                {
+                    EntityName = entityName,
+                    EntityId = entry.Entity.Id,
+                    FieldName = property.Metadata.Name,
+                    OldValue = oldValue,
+                    NewValue = newValue,
+                    ChangeType = effectiveState.ToString(),
+                    ChangedBy = changedBy,
+                    ChangedAtUtc = now,
+                });
+            }
+        }
+
+        return entries;
+    }
+}

@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="LodgingOps.Api/LodgingOps.Api.csproj" />
+  <Project Path="LodgingOps.Application/LodgingOps.Application.csproj" />
+  <Project Path="LodgingOps.Domain/LodgingOps.Domain.csproj" />
+  <Project Path="LodgingOps.Infrastructure/LodgingOps.Infrastructure.csproj" />
+  <Project Path="LodgingOps.Signing.PandaDoc/LodgingOps.Signing.PandaDoc.csproj" />
+  <Project Path="LodgingOps.Tests/LodgingOps.Tests.csproj" />
+  <Project Path="LodgingOps.Tests.SqlServer/LodgingOps.Tests.SqlServer.csproj" />
+</Solution>
