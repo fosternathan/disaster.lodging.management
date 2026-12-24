@@ -9,6 +9,7 @@ import { LodgingRequestStatusPill, LodgingRequestTypePill } from '../../componen
 import { LODGING_REQUEST_ACTION_TYPE_LABELS, LODGING_REQUEST_STATUS_LABELS } from '../../api/labels';
 import { useDrDisasterResponses, useDrRequests, type DrRequest } from './drRequests.api';
 import { useDrSelection } from './drSelection';
+import { WelcomeMessage } from '../welcome/WelcomeMessage';
 import { DrRequestFormDialog } from './DrRequestFormDialog';
 import { DrRequestDetailsDialog } from './DrRequestDetailsDialog';
 
@@ -80,6 +81,7 @@ export function DrRequestsPage() {
           </Button>
         }
       />
+      <WelcomeMessage />
       {isLoading && <Spinner label="Loading requests" />}
       {isError && <MessageBar intent="error"><MessageBarBody>The requests could not be loaded.</MessageBarBody></MessageBar>}
       {disasterResponses && disasterResponses.length === 0 && (

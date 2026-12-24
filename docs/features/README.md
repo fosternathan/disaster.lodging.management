@@ -16,7 +16,7 @@ for how it is built see [Architecture](../architecture.md).
 | [Lookups](lookups.md) | Admin-managed drop-down lists | Admin |
 | [Logs and deleted items](logs-and-history.md) | Audit, security and import logs; restoring deleted records | Admin (Import Logs: DR User too) |
 | [Admin tools](admin-tools.md) | Saved preferences, Reset Settings, test and training data | Everyone (preferences); Admin (test data) |
-| [Settings](settings.md) | Stored application settings (email, DR notifications, mailbox import, PandaDoc) | Admin |
+| [Settings](settings.md) | Stored application settings (welcome messages, email, DR notifications, mailbox import, PandaDoc) | Admin |
 | [Users](sign-in-and-users.md#the-users-page-users-admin-only) | Who may sign in, and their role; invitations | Admin |
 
 Cross-cutting behaviour:

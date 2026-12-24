@@ -16,6 +16,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { useHomeFigures } from './home.api';
 import { useReports } from '../reports/reports.api';
 import { getReportIcon } from '../reports/reportIcons';
+import { WelcomeMessage } from '../welcome/WelcomeMessage';
 
 // Pastel-badge + saturated-icon pairs, in the same spirit as the legacy
 // Home screen's cmpKPI cards (IconBg/IconColor per tile).
@@ -170,6 +171,7 @@ export function HomePage() {
   return (
     <div>
       <PageHeader title="Home" icon={<HomeColor />} />
+      <WelcomeMessage />
 
       <div className={styles.kpiRow}>
         {kpis.map((kpi, i) => (

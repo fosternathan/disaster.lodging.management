@@ -6,6 +6,8 @@ see Clients, Hotels, Contracts or any administration screen. See [Roles and perm
 
 ## What a DR User sees
 
+- **Welcome message** — the *DR User Welcome Message* from [Settings](settings.md), above the grid. It can be hidden or shown,
+  and is not there when the setting is blank. An Admin acting as DR User sees it too.
 - **Lodging Requests grid** — every submission on the DR User's *open* assigned Disaster Responses (not only their own), newest
   first: Request Id, Disaster Response, Kind (Staff/Client), Client / Responders, Type, Status, Effective Date, Rooms, Hotel,
   Submitted By, Submitted. It has the standard [grid features](data-grids.md) and refreshes itself every 30 seconds. The eye icon opens

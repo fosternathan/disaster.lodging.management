@@ -23,6 +23,7 @@ import { EditRegular, SearchRegular } from '@fluentui/react-icons';
 import { useAppSettings, useUpdateAppSetting } from './settings.api';
 import { getErrorMessage } from '../../api/errors';
 import type { AppSetting } from '../../api/types';
+import { isRichTextEmpty, RichTextEditor } from '../../components/RichTextEditor';
 
 /**
  * Admin key/value application settings: search the grid, click a row's edit icon, and the
@@ -33,6 +34,9 @@ import type { AppSetting } from '../../api/types';
 const NAME_CELL_STYLE = { width: 240, minWidth: 0, overflow: 'hidden', whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
 
 const settingLabel = (s: AppSetting) => s.displayName?.trim() || s.key;
+
+/** Settings stored as HTML and edited with the rich text editor. */
+const isRichText = (s: AppSetting) => s.key === 'WelcomeMessage' || s.key === 'DrWelcomeMessage';
 
 export function AppSettingsCard() {
   const { data, isLoading, isError } = useAppSettings();
@@ -104,9 +108,13 @@ export function AppSettingsCard() {
                     {settingLabel(setting)}
                   </TableCell>
                   <TableCell style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={setting.value}>
-                      {setting.value || <Caption1>(not set)</Caption1>}
-                    </span>
+                    {isRichText(setting) && !isRichTextEmpty(setting.value) ? (
+                      <Caption1>Formatted message</Caption1>
+                    ) : (
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={setting.value}>
+                        {setting.value || <Caption1>(not set)</Caption1>}
+                      </span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -150,6 +158,8 @@ export function AppSettingsCard() {
                 />
                 <Caption1>Saved secrets are hidden. Saving a blank value clears it.</Caption1>
               </>
+            ) : isRichText(editing) ? (
+              <RichTextEditor key={editing.id} ariaLabel="Value" value={draft} onChange={setDraft} />
             ) : (
               <Textarea aria-label="Value" rows={4} value={draft} onChange={(_, d) => setDraft(d.value)} />
             )}

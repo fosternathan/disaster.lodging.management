@@ -8,6 +8,8 @@ the Read-Only Group were removed from this table.
 
 | Setting | What it is |
 |---|---|
+| Welcome Message | Formatted message at the top of the [Home](home.md) page |
+| DR User Welcome Message | Formatted message at the top of the [DR User's page](dr-requests.md) |
 | DR Reservation Email To | Address that receives Disaster Response lodging emails |
 | DR Users Group | Entra ID group (object ID) whose members get the DR User role, for Microsoft sign-in |
 | Requestor Groups | Optional Entra ID group object IDs (separated by `;`) that narrow the Requestor drop-down on a lodging request; blank lists everyone in the tenant |
@@ -16,6 +18,9 @@ the Read-Only Group were removed from this table.
 | PandaDoc templates and hotel recipient role | Templates for contract and amendment signing documents |
 
 Credentials (SMTP, mailbox sign-in, PandaDoc API key) are not here; they are environment configuration in Key Vault.
+
+The two welcome messages are edited with the rich text editor, can be up to 200,000 characters each (pasted images count),
+and start with sample text when first created. For columns, insert a table with one row: it is shown without borders. Clearing all the text hides the message, and it stays cleared.
 
 The page changes stored settings only when an admin saves a row.
 

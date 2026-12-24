@@ -2,6 +2,12 @@
 
 The landing page (`/`). It summarizes the current state of operations and links into the other screens.
 
+## Welcome message
+
+A formatted message sits above the key figures, with a button to hide or show it; it opens expanded each time. Admins edit
+*Welcome Message* on [Settings](settings.md); clearing all its text hides it. DR Users have their own message on
+[their page](dr-requests.md). `GET /api/welcome-message` returns the message for the caller's role (any signed-in user).
+
 ## Key figures
 
 Each tile is clickable and opens the matching screen, which shows a *Back to Home* breadcrumb.
