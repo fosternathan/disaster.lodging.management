@@ -509,7 +509,7 @@ $envValues = @{}
 Write-Host "`n== Environment settings (Enter accepts the default) ==" -ForegroundColor Cyan
 foreach ($envName in $Environments) {
   Write-Host "`n[$envName]" -ForegroundColor Yellow
-  $prefixDefault = "lodgingops$($envName.Substring(0, [Math]::Min(4, $envName.Length)))$(Get-Random -Minimum 100 -Maximum 999)"
+  $prefixDefault = "lodge$($envName.Substring(0, [Math]::Min(4, $envName.Length)))$(Get-Random -Minimum 100 -Maximum 999)"
   $v = @{}
   $v.ResourceGroup = Read-Default 'Resource group' "rg-lodging-ops-$envName"
   $v.Location = Read-Default 'Azure region' 'eastus2'

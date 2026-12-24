@@ -66,7 +66,7 @@ The repository workflow at `.github/workflows/deploy.yml` compiles this Bicep
 template before any deployment. It deploys Test after pushes to `main`; a
 manual workflow run can target Test or Production. GitHub environment values,
 OIDC federation, GHCR pull credentials, result artifacts, and deployment steps
-are documented in the root README. Add required reviewers to the Production
+are documented in [the deployment instructions](../docs/deployment.md). Add required reviewers to the Production
 GitHub environment if deployments should wait for approval.
 
 The workflow performs an initial deployment with a temporary CORS origin,
@@ -92,7 +92,7 @@ For a private registry, also supply `registryServer`, `registryUsername`, and `r
 ```powershell
 $resourceGroup = "rg-lodging-ops"
 $location = "eastus2"
-$namePrefix = "lodgingops123"
+$namePrefix = "lodge123"
 $sqlPassword = Read-Host "SQL admin password" -AsSecureString
 $plainPassword = [System.Net.NetworkCredential]::new("", $sqlPassword).Password
 

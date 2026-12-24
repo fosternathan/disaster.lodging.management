@@ -7,6 +7,79 @@ parameters and manual steps are in [`infra/README.md`](../infra/README.md).
 > [Entra app registrations](#entra-app-registrations-terraform)), but it has not yet been verified end to end in a deployed
 > environment. Verify authentication and role authorization before storing production data.
 
+## Deploy it: step by step
+
+Follow these in order for a new Azure subscription. Commands are PowerShell 7, run from the repository root.
+
+### 1. Check you have what you need
+
+- An Azure subscription where you are **Owner**, and permission to create app registrations in its Entra tenant.
+- A **Global Administrator** or **Privileged Role Administrator**, to grant admin consent once per tenant.
+- Admin rights on the GitHub repository.
+- [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell), Git, the Azure CLI and the GitHub CLI. The setup script offers to install the last two.
+- An SMTP account for outbound mail, and a sender address it may send as.
+
+### 2. Get your own copy
+
+Fork the repository (or push a copy to a new one) and clone it. In a fork, open the **Actions** tab and enable workflows.
+
+### 3. Set the alert address
+
+Change the `alertEmail` default in [`infra/main.bicep`](../infra/main.bicep) to your own address (or `''` for no alerts or budget), then commit it to `main`. Nothing deploys yet.
+
+### 4. Set up Azure and GitHub
+
+```powershell
+./scripts/Set-AzureTenant.ps1 -TenantId <tenant guid> -SubscriptionId <subscription guid>
+```
+
+It creates the deploy identity and the `test` and `production` GitHub environments with their secrets and variables. When it asks:
+
+| Prompt | Answer |
+|---|---|
+| Name prefix | 3 to 12 lowercase letters and numbers, different for each environment. The suggested value works. |
+| SQL admin login and password | Keep a copy; you enter them again in step 7. Password: 16 to 128 characters from `A-Z a-z 0-9 ! @ # % ^ * _ + = . -` |
+| Entra sign-in enabled? | `true`. A new environment has no email sender yet, so Microsoft is the only way to sign in the first time. |
+| First admin email | Your own address. Left blank, a built-in address becomes the administrator. |
+
+If the script could not grant admin consent, have an administrator run the command it prints. To check the setup later, add `-VerifyOnly`.
+
+### 5. Turn deploys on
+
+Deploys are off until the **repository** variable (not an environment one) `DEPLOY_ENABLED` is `true`. Without it the publish and deploy jobs are skipped, even on a manual run.
+
+```powershell
+gh variable set DEPLOY_ENABLED --body true
+```
+
+From now on every push to `main` also deploys Test.
+
+### 6. Run the first Test deploy
+
+```powershell
+gh workflow run deploy.yml -f target=test
+```
+
+Follow it under **Actions → Test and deploy**. The run summary shows the web address and the Key Vault name. If publishing the API image is refused, give this repository write access in the GitHub container package's settings, then run it again.
+
+### 7. Set the Key Vault secrets
+
+```powershell
+./scripts/Set-AppSecrets.ps1 -Environment test
+```
+
+Enter the SMTP settings, and the **same SQL admin login and password** as in step 4. Let it restart the API, then run step 6 again. Do this before anything else is pushed to `main`: once the vault exists, a deploy stops until the SQL secrets are set.
+
+### 8. Sign in and check
+
+Open the web address and sign in as the first admin. Use **Sign in with Microsoft**, then set the sender address (`EmailFrom`) on the Settings page so emailed codes work.
+
+Optional extras: [Power BI reader password](../infra/README.md#power-bi-reporting-user-and-key-vault) (set it, then deploy again) and the [import mailbox](../infra/README.md#email-sending-and-the-import-mailbox).
+
+### 9. Production
+
+Add required reviewers to the `production` environment (**Settings → Environments**), then repeat steps 6 to 8 with `production`. Production gets no sample data. Verify sign-in and role permissions there before storing real data.
+
 ## Pipeline — `.github/workflows/deploy.yml` ("Test and deploy")
 
 | Job | Runs on | What it does |
