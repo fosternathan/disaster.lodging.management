@@ -66,7 +66,7 @@ The repository workflow at `.github/workflows/deploy.yml` compiles this Bicep
 template before any deployment. It deploys Test after pushes to `main`; a
 manual workflow run can target Test or Production. GitHub environment values,
 OIDC federation, GHCR pull credentials, result artifacts, and deployment steps
-are documented in the root README. Add required reviewers to the Production
+are documented in [the deployment instructions](../docs/deployment.md). Add required reviewers to the Production
 GitHub environment if deployments should wait for approval.
 
 The workflow performs an initial deployment with a temporary CORS origin,

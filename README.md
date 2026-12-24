@@ -41,9 +41,13 @@ Open <http://localhost:5173>.
 | [Developer setup](docs/setup.md) | Prerequisites, configuration and troubleshooting |
 | [Running and testing](docs/running.md) | Run modes, sample data and tests |
 | [Architecture](docs/architecture.md) | Project layout, data model and business rules |
-| [Deployment](docs/deployment.md) and [infrastructure](infra/README.md) | CI/CD pipeline and Azure resources |
+| [Deployment](docs/deployment.md) and [infrastructure](infra/README.md) | Step-by-step setup, CI/CD pipeline and Azure resources |
 
 Review the Azure network and database settings before storing production data.
+
+## Deployment
+
+To run your own copy in Azure, follow the [step-by-step deployment instructions](docs/deployment.md#deploy-it-step-by-step).
 
 ## License
 
