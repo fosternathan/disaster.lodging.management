@@ -18,7 +18,7 @@ import {
   tokens,
   Tooltip,
 } from '@fluentui/react-components';
-import { AddRegular, ArrowDownloadRegular, ChevronDownRegular, ChevronRightRegular, DeleteRegular, DocumentAddRegular, DocumentDismissRegular, DocumentEditRegular, EditRegular, EyeRegular, DocumentColor } from '@fluentui/react-icons';
+import { AddRegular, ArrowDownloadRegular, CopyRegular, SignatureRegular, ChevronDownRegular, ChevronRightRegular, DeleteRegular, DocumentAddRegular, DocumentDismissRegular, DocumentEditRegular, EditRegular, EyeRegular, DocumentColor } from '@fluentui/react-icons';
 import { PageHeader } from '../../components/PageHeader';
 import { useRecordChange } from '../../components/useRecordChange';
 import { useAuth } from '../../auth/AuthContext';
@@ -37,6 +37,8 @@ import {
   useDeleteContractDocument,
   useCreateContractLink,
   useDeleteContractLink,
+  useSetDocumentAdminOnly,
+  useSetLinkAdminOnly,
 } from './contracts.api';
 import { applyContractAttachments, type ContractAttachmentApi } from './contractAttachments';
 import { useDisasterResponses } from '../disaster-responses/disasterResponses.api';
@@ -45,6 +47,7 @@ import { useLodgingRequests } from '../lodging-requests/lodgingRequests.api';
 import { ContractFormDialog, contractToFormValues, EMPTY_CONTRACT_FORM } from './ContractFormDialog';
 import { buildRows, expandableGroupKeys, filterAndSortGroups, groupContracts, type GridRow, type SortColumn } from './contractGrid';
 import { AmendContractDialog } from './AmendContractDialog';
+import { DuplicateContractDialog, SignedDatesDialog } from './ContractActionDialogs';
 import { EditAmendmentDialog } from './EditAmendmentDialog';
 import { GenerateSigningDocumentDialog, RemoveSigningDocumentDialog } from './SigningDocumentDialogs';
 import { getErrorMessage } from '../../api/errors';
@@ -125,12 +128,18 @@ export function ContractsListPage() {
   const deleteDocument = useDeleteContractDocument();
   const createLink = useCreateContractLink();
   const deleteLink = useDeleteContractLink();
+  const setDocumentAdminOnly = useSetDocumentAdminOnly();
+  const setLinkAdminOnly = useSetLinkAdminOnly();
+  const [signingDates, setSigningDates] = useState<Contract | null>(null);
+  const [duplicating, setDuplicating] = useState<Contract | null>(null);
   // Documents and links queued on the Contract screen are written here, after the Contract itself saves.
   const attachmentApi: ContractAttachmentApi = {
     uploadDocument: uploadDocument.mutateAsync,
     deleteDocument: deleteDocument.mutateAsync,
     createLink: createLink.mutateAsync,
     deleteLink: deleteLink.mutateAsync,
+    setDocumentAdminOnly: setDocumentAdminOnly.mutateAsync,
+    setLinkAdminOnly: setLinkAdminOnly.mutateAsync,
   };
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const createSigningDocument = useCreateSigningDocument();
@@ -178,7 +187,7 @@ export function ContractsListPage() {
   const savedGrid = useSavedGrid('contracts', CONTRACT_GRID_COLUMN_IDS);
   const [sorting, setSorting] = useState<SortingState>(savedGrid.sorting ?? [{ id: 'startDate', desc: true }]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>(savedGrid.columnFilters ?? []);
-  const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({ actions: 176, ...savedGrid.columnSizing });
+  const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({ ...savedGrid.columnSizing, actions: Math.max(248, savedGrid.columnSizing?.actions ?? 0) });
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(savedGrid.columnVisibility ?? {});
   const gridStartedWith = useRef({ sorting, columnSizing, columnVisibility, columnFilters });
   useSaveGridPreferences('contracts', { sorting, columnSizing, columnVisibility, columnFilters }, gridStartedWith.current);
@@ -554,6 +563,16 @@ export function ContractsListPage() {
                             />
                           </Tooltip>
                         )}
+                        {canEdit && item.status !== 'Voided' && (
+                          <Tooltip content={`Signed dates for contract ${contractVersionLabel(item.contractId, item.version)}`} relationship="label">
+                            <Button appearance="subtle" icon={<SignatureRegular />} onClick={() => setSigningDates(item)} />
+                          </Tooltip>
+                        )}
+                        {canEdit && !(data ?? []).some((other) => other.contractId === item.contractId && other.version > item.version) && (
+                          <Tooltip content={`Duplicate contract ${contractVersionLabel(item.contractId, item.version)}`} relationship="label">
+                            <Button appearance="subtle" icon={<CopyRegular />} onClick={() => setDuplicating(item)} />
+                          </Tooltip>
+                        )}
                         {isAdmin && (item.status === 'Draft' || item.status === 'Error') && (item.envelopeId ? (
                           <Tooltip content={`Remove the signing document from contract ${contractVersionLabel(item.contractId, item.version)}`} relationship="label">
                             <Button appearance="subtle" icon={<DocumentDismissRegular />} onClick={() => setConfirmingRemoveDocument({ id: item.id, label: contractVersionLabel(item.contractId, item.version) })} disabled={removeSigningDocument.isPending} />
@@ -790,6 +809,7 @@ export function ContractsListPage() {
           open={!!editingContract}
           onOpenChange={(open) => !open && setEditingContract(null)}
           initialValue={contractToFormValues(editingContract)}
+          record={editingContract}
           isSubmitting={updateContract.isPending || setLodgingRequests.isPending || uploadDocument.isPending || createLink.isPending}
           errorMessage={
             updateContract.isError ? getErrorMessage(updateContract.error)
@@ -830,6 +850,7 @@ export function ContractsListPage() {
           open={!!viewingContract}
           onOpenChange={(open) => !open && setViewingContract(null)}
           initialValue={contractToFormValues(viewingContract)}
+          record={viewingContract}
           isSubmitting={false}
           onSubmit={() => undefined}
           contractId={viewingContract.id}
@@ -864,6 +885,9 @@ export function ContractsListPage() {
       />
 
       <EditAmendmentDialog key={editingAmendment?.amendment.id ?? 'none'} editing={editingAmendment} onClose={() => setEditingAmendment(null)} />
+
+      {signingDates && <SignedDatesDialog contract={signingDates} onClose={() => setSigningDates(null)} />}
+      {duplicating && <DuplicateContractDialog contract={duplicating} onClose={() => setDuplicating(null)} />}
 
       <AmendContractDialog
         key={creatingAmendmentFor?.id ?? 'none'}

@@ -18,11 +18,12 @@ import {
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import type { ColumnDef } from '@tanstack/react-table';
-import { AddRegular, DeleteRegular, EditRegular, PersonAddRegular, VehicleTruckFilled } from '@fluentui/react-icons';
+import { AddRegular, ArchiveRegular, ArrowUploadRegular, DeleteRegular, EditRegular, PersonAddRegular, VehicleTruckFilled } from '@fluentui/react-icons';
 import { PageHeader } from '../../components/PageHeader';
 import { useRecordChange } from '../../components/useRecordChange';
 import { DataTable } from '../../components/DataTable';
 import { useAuth } from '../../auth/AuthContext';
+import { ArchiveDisasterResponseDialog, ImportDisasterResponseDialog } from './ArchiveDialogs';
 import {
   useCreateDisasterResponse,
   useDeleteDisasterResponse,
@@ -64,6 +65,8 @@ export function DisasterResponsesListPage() {
   const [openOnUsersTab, setOpenOnUsersTab] = useState(false);
   const [deletingDr, setDeletingDr] = useState<DisasterResponse | null>(null);
   const deleteDisasterResponse = useDeleteDisasterResponse();
+  const [archiving, setArchiving] = useState<DisasterResponse | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const [statusFilter, setStatusFilter] = useRememberedSetFilter<DisasterResponseStatus>('disaster-responses', 'status', new Set(STATUS_OPTIONS), STATUS_OPTIONS);
 
@@ -149,7 +152,7 @@ export function DisasterResponsesListPage() {
       ? [
           {
             id: 'actions',
-            size: 136,
+            size: 176,
             header: '',
             enableSorting: false,
             enableColumnFilter: false,
@@ -185,6 +188,9 @@ export function DisasterResponsesListPage() {
                     }}
                   />
                 </Tooltip>
+                <Tooltip content={`Archive ${row.original.name}`} relationship="label">
+                  <Button appearance="subtle" icon={<ArchiveRegular />} onClick={() => setArchiving(row.original)} />
+                </Tooltip>
               </div>
             ),
           } satisfies ColumnDef<DisasterResponse>,
@@ -199,9 +205,14 @@ export function DisasterResponsesListPage() {
         icon={<VehicleTruckFilled style={{ color: tokens.colorPaletteRedForeground1 }} />}
         actions={
           isAdmin && (
-            <Button appearance="primary" icon={<AddRegular />} onClick={() => setCreateOpen(true)}>
-              New Disaster Response
-            </Button>
+            <>
+              <Button appearance="secondary" icon={<ArrowUploadRegular />} onClick={() => setImporting(true)}>
+                Import
+              </Button>
+              <Button appearance="primary" icon={<AddRegular />} onClick={() => setCreateOpen(true)}>
+                New Disaster Response
+              </Button>
+            </>
           )
         }
       />
@@ -243,6 +254,9 @@ export function DisasterResponsesListPage() {
         <DataTable updatedAt={dataUpdatedAt} isRefreshing={isFetching} data={filteredData} columns={columns} getRowId={(item) => String(item.id)} initialSorting={[{ id: 'droNumber', desc: true }]} gridId="disaster-responses" fitToColumnSizes exportFileName="disaster-responses.csv" />
       )}
 
+      {archiving && <ArchiveDisasterResponseDialog disasterResponse={archiving} onClose={() => setArchiving(null)} />}
+      {importing && <ImportDisasterResponseDialog disasterResponses={data ?? []} onClose={() => setImporting(false)} />}
+
       <DisasterResponseFormDialog
         mode="create"
         open={createOpen}
@@ -261,6 +275,7 @@ export function DisasterResponsesListPage() {
           open={!!editingDr}
           onOpenChange={(open) => !open && setEditingDr(null)}
           initialValue={disasterResponseToFormValues(editingDr)}
+          record={editingDr}
           isSubmitting={updateDisasterResponse.isPending}
           errorMessage={updateDisasterResponse.isError ? getErrorMessage(updateDisasterResponse.error) : null}
           onSubmit={(dto) => updateDisasterResponse.mutate({ id: editingDr.id, dto }, { onSuccess: () => setEditingDr(null) })}

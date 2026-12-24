@@ -63,7 +63,7 @@ const headers = () => screen.getAllByRole('columnheader').map((h) => h.textConte
 describe('NCS Site Summary', () => {
   it('has the Power BI columns, a row per site and summary cards', () => {
     renderView(NcsSiteSummaryView)
-    for (const name of ['DRO/NCS Site Name', 'Contracted Rms', '# Rooms: Today', 'Cost: Today', '# Clients: To-Date', '# Rooms: To-Date', 'Cost: To-Date', '# Clients: Today']) {
+    for (const name of ['DRO/NCS Site Name', 'Contracted Rms', '# Rooms: Today', 'Cost: Today', '# Clients: To-Date', '# Rooms: To-Date', 'Cost: Contract Total', '# Clients: Today']) {
       expect(headers().some((h) => h.includes(name))).toBe(true)
     }
     expect(screen.getByText('Seaside Inn')).toBeInTheDocument()

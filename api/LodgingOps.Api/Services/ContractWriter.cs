@@ -85,6 +85,33 @@ public class ContractWriter
     }
 
     /// <summary>
+    /// Records both signed dates (the contract becomes Executed), or clears them when <paramref name="dates"/> is null
+    /// (an Executed contract goes back to Draft).
+    /// </summary>
+    public async Task<Outcome<ContractDto>> SetSignedAsync(int id, ContractSignedDatesDto? dates, CancellationToken ct)
+    {
+        var entity = await _db.Contracts.WithEditGraph().Include(c => c.Amendments)
+            .FirstOrDefaultAsync(c => c.Id == id && !c.IsHidden, ct);
+        if (entity is null) return NotFound();
+
+        if (dates is not null)
+        {
+            if (entity.Status == ContractStatus.Voided) return BadRequest("A voided contract cannot be marked signed.");
+            var latest = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1); // the user's "today" can be ahead of UTC
+            if (dates.HotelSignedDate > latest || dates.RedCrossSignedDate > latest) return BadRequest("A signed date cannot be in the future.");
+            entity.Status = ContractStatus.Executed;
+        }
+        else if (entity.Status == ContractStatus.Executed)
+        {
+            entity.Status = ContractStatus.Draft;
+        }
+        entity.HotelSignedDate = dates?.HotelSignedDate;
+        entity.RedCrossSignedDate = dates?.RedCrossSignedDate;
+        await _db.SaveChangesAsync(ct);
+        return entity.ToDto(_currentUser.IsAdmin);
+    }
+
+    /// <summary>
     /// Replaces the full set of Lodging Requests attached to this Contract.
     /// A Contract has exactly one Hotel but can cover many Lodging Requests,
     /// so this is managed here as a set operation rather than one at a time

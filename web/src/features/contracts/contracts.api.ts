@@ -122,13 +122,54 @@ export function useDeleteContractAmendment() {
 export function useUploadContractDocument() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ contractId, file, adminOnly = false }: { contractId: number; file: File; adminOnly?: boolean }) => {
+    mutationFn: async ({ contractId, file, adminOnly = false, category }: { contractId: number; file: File; adminOnly?: boolean; category?: string }) => {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('adminOnly', String(adminOnly));
+      if (category) formData.append('category', category);
       return (await apiClient.post<ContractDocument>(`/contracts/${contractId}/documents`, formData, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useSetDocumentAdminOnly() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ contractId, documentId, adminOnly }: { contractId: number; documentId: number; adminOnly: boolean }) =>
+      apiClient.put(`/contracts/${contractId}/documents/${documentId}/admin-only`, { adminOnly }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useSetLinkAdminOnly() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ contractId, linkId, adminOnly }: { contractId: number; linkId: number; adminOnly: boolean }) =>
+      apiClient.put(`/contracts/${contractId}/links/${linkId}/admin-only`, { adminOnly }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+/** Records both signed dates, or clears them when `dates` is null. */
+export function useSetSignedDates() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, dates }: { id: number; dates: { hotelSignedDate: string; redCrossSignedDate: string } | null }) =>
+      dates ? apiClient.put(`/contracts/${id}/signed-dates`, dates) : apiClient.delete(`/contracts/${id}/signed-dates`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useDuplicateContract() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, startDate }: { id: number; startDate: string }) =>
+      (await apiClient.post<Contract>(`/contracts/${id}/duplicate`, { startDate })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [KEY] });
+      queryClient.invalidateQueries({ queryKey: ['lodging-requests'] });
+    },
   });
 }
 

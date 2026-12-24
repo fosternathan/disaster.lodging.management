@@ -37,13 +37,19 @@ export interface AccrualRow {
   nights: number
   totalRooms: number
   perNightCost: number
+  /** What this version adds to the contract: the original booking in full, then each change. See buildAccrualRows. */
+  lineCost: number
+  lineRoomNights: number
+  /** Running total of lineCost over the contract's versions up to this one. */
   contractCost: number
   /** Cost of the nights that have already passed as of the report date. */
   costToDate: number
+  /** Running total of lineRoomNights, shown as "Total Night Exposure". */
   roomNights: number
   roomNightsToDate: number
-  /** Versus the previous version of the same contract; null for the original (version 0). */
+  /** Running change in contract cost since the first version; null on the first version. */
   costChange: number | null
+  /** Room counts versus the previous version; null for the original (version 0). */
   singleRoomChange: number | null
   doubleRoomChange: number | null
   adaRoomChange: number | null
@@ -76,10 +82,12 @@ export function todayIso(now = new Date()): string {
 }
 
 /**
- * Builds the Accrual Report rows, same rules as the Power BI report: every version is its own row covering its own
- * date range (so versions add up without double counting), nights = end - start (never negative), cost = per-night
- * cost x nights, and voided versions are left out. "To date" counts the nights from the start date up to `asOf` (any date, so past
- * dates give the historical position).
+ * Builds the Accrual Report rows, same rules as the Power BI report. Voided versions are left out. Every version is a row,
+ * and is charged what it adds to the contract over the nights to the contract's final end date: the original booking in
+ * full, later versions the change from the version before (negative when rooms are cancelled). A version that only extends
+ * the stay earlier is charged its own nights. Contract cost, night exposure and change are running totals of those lines.
+ * "To date" counts a version's nights from its start up to `asOf` (any date, so past dates give the historical position),
+ * stopping where the next version starts, or at its own end date when it is the last one.
  */
 export function buildAccrualRows(contracts: Contract[], disasterResponses: DisasterResponse[], hotels: Hotel[], asOf: string): AccrualRow[] {
   const drById = new Map(disasterResponses.map((dr) => [dr.id, dr]))
@@ -93,19 +101,50 @@ export function buildAccrualRows(contracts: Contract[], disasterResponses: Disas
     if (list) list.push(c)
     else byContract.set(c.contractId, [c])
   }
-  const costOf = (c: Contract) => contractTotals(c, nightsOf(c)).grandTotal
+  const perNightOf = (c: Contract) => contractTotals(c, 1).dailyTotal
 
   const rows: AccrualRow[] = []
   for (const versions of byContract.values()) {
     const finalEndDate = versions.reduce((latest, v) => (v.endDate > latest ? v.endDate : latest), versions[0].endDate)
-    for (const c of versions) {
-      if (c.status === 'Voided') continue
+    const counted = versions.filter((v) => v.status !== 'Voided').sort((a, b) => a.version - b.version)
+    const countedEndDate = counted.reduce((latest, v) => (v.endDate > latest ? v.endDate : latest), '')
+    let firstStartDate = ''
+    let contractCost = 0
+    let exposure = 0
+    let costChange = 0
+    for (const [index, c] of counted.entries()) {
       const previous = c.version > 0 ? versions.find((v) => v.version === c.version - 1) : undefined
       const change = (current: number, before: number | undefined) => (c.version > 0 && previous ? current - (before ?? 0) : null)
       const nights = nightsOf(c)
-      const totals = contractTotals(c, nights)
-      const nightsElapsed = c.startDate <= asOf ? Math.min(nights, Math.max(0, daysBetween(c.startDate, asOf))) : 0
+      const perNightCost = perNightOf(c)
       const totalRooms = roomsOf(c)
+
+      const before = counted[index - 1]
+      let lineCost: number
+      let lineRoomNights: number
+      const exposureNights = Math.max(0, daysBetween(c.startDate, countedEndDate))
+      if (!before) {
+        lineCost = perNightCost * exposureNights
+        lineRoomNights = totalRooms * exposureNights
+      } else if (c.endDate <= firstStartDate && c.endDate > c.startDate) {
+        lineCost = perNightCost * nights
+        lineRoomNights = totalRooms * nights
+      } else {
+        lineCost = (perNightCost - perNightOf(before)) * exposureNights
+        lineRoomNights = (totalRooms - roomsOf(before)) * exposureNights
+      }
+      contractCost += lineCost
+      exposure += lineRoomNights
+      if (before) costChange += lineCost
+      if (!firstStartDate || c.startDate < firstStartDate) firstStartDate = c.startDate
+
+      const nextStartDate = counted
+        .slice(index + 1)
+        .filter((v) => v.startDate >= c.startDate)
+        .reduce((earliest, v) => (!earliest || v.startDate < earliest ? v.startDate : earliest), '')
+      const stopDate = nextStartDate || c.endDate
+      const nightsElapsed = c.startDate <= asOf ? Math.max(0, daysBetween(c.startDate, asOf < stopDate ? asOf : stopDate)) : 0
+
       const dr = drById.get(c.disasterResponseId)
       rows.push({
         id: c.id,
@@ -136,12 +175,14 @@ export function buildAccrualRows(contracts: Contract[], disasterResponses: Disas
         dailyTaxRate: c.dailyTaxRate,
         nights,
         totalRooms,
-        perNightCost: totals.dailyTotal,
-        contractCost: totals.grandTotal,
-        costToDate: totals.dailyTotal * nightsElapsed,
-        roomNights: totalRooms * nights,
+        perNightCost,
+        lineCost,
+        lineRoomNights,
+        contractCost,
+        costToDate: perNightCost * nightsElapsed,
+        roomNights: exposure,
         roomNightsToDate: totalRooms * nightsElapsed,
-        costChange: previous && c.version > 0 ? totals.grandTotal - costOf(previous) : null,
+        costChange: before ? costChange : null,
         singleRoomChange: change(c.singleRoomCount, previous?.singleRoomCount),
         doubleRoomChange: change(c.doubleRoomCount, previous?.doubleRoomCount),
         adaRoomChange: change(c.adaRoomCount, previous?.adaRoomCount),
@@ -153,12 +194,13 @@ export function buildAccrualRows(contracts: Contract[], disasterResponses: Disas
   return rows
 }
 
+/** Totals add each version's own line, so the contract cost is the sum of every contract's last running total. */
 export function sumAccrual(rows: AccrualRow[]): AccrualTotals {
   return rows.reduce<AccrualTotals>(
     (sum, r) => ({
-      contractCost: sum.contractCost + r.contractCost,
+      contractCost: sum.contractCost + r.lineCost,
       costToDate: sum.costToDate + r.costToDate,
-      roomNights: sum.roomNights + r.roomNights,
+      roomNights: sum.roomNights + r.lineRoomNights,
       roomNightsToDate: sum.roomNightsToDate + r.roomNightsToDate,
     }),
     { contractCost: 0, costToDate: 0, roomNights: 0, roomNightsToDate: 0 },

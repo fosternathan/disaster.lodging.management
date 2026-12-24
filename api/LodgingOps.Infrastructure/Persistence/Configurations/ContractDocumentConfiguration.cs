@@ -14,6 +14,7 @@ public class ContractDocumentConfiguration : IEntityTypeConfiguration<ContractDo
         builder.Property(d => d.FileName).HasMaxLength(260).IsRequired();
         builder.Property(d => d.ContentType).HasMaxLength(255).IsRequired();
         builder.Property(d => d.StoragePath).HasMaxLength(500).IsRequired();
+        builder.Property(d => d.Category).HasMaxLength(DocumentCategory.MaxLength).IsRequired().HasDefaultValue(DocumentCategory.Contract);
         builder.Property(d => d.CreatedBy).HasMaxLength(256);
         builder.Property(d => d.ModifiedBy).HasMaxLength(256);
 

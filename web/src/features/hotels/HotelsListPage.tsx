@@ -332,6 +332,7 @@ export function HotelsListPage() {
           open={!!editingHotel}
           onOpenChange={(open) => !open && setEditingHotel(null)}
           initialValue={hotelToFormValues(editingHotel)}
+          record={editingHotel}
           isSubmitting={updateHotel.isPending}
           errorMessage={updateHotel.isError ? getErrorMessage(updateHotel.error) : null}
           onSubmit={(dto) => updateHotel.mutate({ id: editingHotel.id, dto }, { onSuccess: () => setEditingHotel(null) })}

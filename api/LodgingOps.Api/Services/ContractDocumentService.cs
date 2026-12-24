@@ -59,9 +59,11 @@ public class ContractDocumentService
         _ => false,
     };
 
-    public async Task<Outcome<ContractDocumentDto>> UploadAsync(int contractId, IFormFile file, bool adminOnly, CancellationToken ct)
+    public async Task<Outcome<ContractDocumentDto>> UploadAsync(int contractId, IFormFile file, bool adminOnly, CancellationToken ct, string? category = null)
     {
         if (adminOnly && !_currentUser.IsAdmin) return Forbidden();
+        category = string.IsNullOrWhiteSpace(category) ? DocumentCategory.Contract : category.Trim();
+        if (!DocumentCategory.All.Contains(category)) return BadRequest("Unknown document category.");
 
         var contractExists = await _db.Contracts.AnyAsync(c => c.Id == contractId, ct);
         if (!contractExists) return NotFound();
@@ -89,11 +91,23 @@ public class ContractDocumentService
             SizeBytes = file.Length,
             StoragePath = storagePath,
             AdminOnly = adminOnly,
+            Category = category,
         };
         _db.ContractDocuments.Add(entity);
         await _db.SaveChangesAsync(ct);
         _logger.LogInformation("Document {DocumentId} ({SizeBytes} bytes) uploaded to contract {ContractPk} by {User}.",
             entity.Id, entity.SizeBytes, contractId, _currentUser.UserName);
+        return entity.ToDto();
+    }
+
+    /// <summary>Hides a document from non-Admins, or shows it again. Admins only (enforced by the controller's policy).</summary>
+    public async Task<Outcome<ContractDocumentDto>> SetAdminOnlyAsync(int contractId, int documentId, bool adminOnly, CancellationToken ct)
+    {
+        var entity = await _db.ContractDocuments.FirstOrDefaultAsync(d => d.Id == documentId && d.ContractId == contractId, ct);
+        if (entity is null) return NotFound();
+
+        entity.AdminOnly = adminOnly;
+        await _db.SaveChangesAsync(ct);
         return entity.ToDto();
     }
 

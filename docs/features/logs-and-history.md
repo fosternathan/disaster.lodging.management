@@ -26,6 +26,12 @@ One row for each email read from the import mailbox and what was done with it: *
 Response, Email Subject, From, Request Id, Received*. Use it to find out why an emailed staff request was not created. Admins
 see every entry; a DR User sees only their Disaster Responses'.
 
+## History on a record
+
+The Client, Hotel and Lodging Request edit dialogs have a **History** button listing that record's field changes (the newest
+500), for any signed-in staff who can edit it. The full Audit Logs stay Admin only. Client, Hotel, Disaster Response, Contract
+and Lodging Request dialogs also show who created and last changed the record.
+
 ## Deleted Items (`/deleted-items`, Admin)
 
 Deleting a **Contract, Hotel, Client or Lodging Request** does not erase it: it is hidden from every screen and list, and kept so an

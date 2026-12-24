@@ -91,7 +91,7 @@ public static class EntityMappingExtensions
         c.SingleRoomDailyTax, c.DoubleRoomDailyTax, c.AdaRoomDailyTax, c.ConferenceRoomDailyTax,
         c.AdditionalTaxes.OrderBy(t => t.TaxType?.SortOrder).ThenBy(t => t.Id).Select(t => new ContractTaxDto(t.TaxTypeId, t.TaxType?.Name ?? string.Empty, t.Amount)).ToList(),
         c.DonatedRoomsCount, c.RedCrossResponsibleForIncidentals, c.SigningStatus, c.SigningStatusCheckedAtUtc, RowVersionOf(c.RowVersion),
-        c.DirectBillPoNumber, c.ConfirmationNumber);
+        c.DirectBillPoNumber, c.ConfirmationNumber, c.HotelSignedDate, c.RedCrossSignedDate);
 
     public static ContractAmendmentDto ToDto(this ContractAmendment a) => new(
         a.Id, a.ContractId, a.Sequence, a.AmendmentId, a.LodgingRequestId, a.LodgingRequest?.RequestId,
@@ -101,7 +101,7 @@ public static class EntityMappingExtensions
         a.CreatedAtUtc, a.CreatedBy);
 
     public static ContractDocumentDto ToDto(this ContractDocument d) => new(
-        d.Id, d.ContractId, d.FileName, d.ContentType, d.SizeBytes, d.CreatedAtUtc, d.CreatedBy, d.AdminOnly);
+        d.Id, d.ContractId, d.FileName, d.ContentType, d.SizeBytes, d.CreatedAtUtc, d.CreatedBy, d.AdminOnly, d.Category);
 
     public static ContractLinkDto ToDto(this ContractLink l) => new(
         l.Id, l.ContractId, l.Name, l.Url, l.CreatedAtUtc, l.CreatedBy, l.AdminOnly);

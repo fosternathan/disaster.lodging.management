@@ -280,6 +280,7 @@ export function ClientsListPage() {
           open={!!editingClient}
           onOpenChange={(open) => !open && setEditingClient(null)}
           initialValue={clientToFormValues(editingClient)}
+          record={editingClient}
           isSubmitting={updateClient.isPending}
           errorMessage={updateClient.isError ? getErrorMessage(updateClient.error) : null}
           onSubmit={(dto) =>

@@ -64,14 +64,58 @@ describe('buildAccrualRows', () => {
     expect(original).toMatchObject({ costChange: null, singleRoomChange: null, finalEndDate: '2026-11-21' })
     expect(amended).toMatchObject({ singleRoomChange: 1, doubleRoomChange: 1, adaRoomChange: 0, conferenceRoomChange: 0 })
     expect(amended.costChange).toBe(amended.contractCost - original.contractCost)
+    expect(amended.costChange).toBe(amended.lineCost)
   })
 
-  it('still compares with the previous version when it was voided', () => {
+  it('still compares rooms with the previous version when it was voided, but charges the next one in full', () => {
     const v0 = contract({ id: 1, version: 0, status: 'Voided' })
     const v1 = contract({ id: 2, version: 1, singleRoomCount: 5 })
     const rows = buildAccrualRows([v0, v1], [dr], [], '2026-10-01')
     expect(rows).toHaveLength(1)
-    expect(rows[0].singleRoomChange).toBe(3)
+    expect(rows[0]).toMatchObject({ singleRoomChange: 3, contractCost: 5500, costChange: null })
+  })
+
+  // Original: 2 rooms, Nov 1-11. Cancel one room from Nov 5. Extend the one room to Nov 15.
+  const chain = [
+    contract({ id: 1, version: 0, endDate: '2026-11-05' }),
+    contract({ id: 2, version: 1, startDate: '2026-11-05', endDate: '2026-11-11', singleRoomCount: 1 }),
+    contract({ id: 3, version: 2, startDate: '2026-11-11', endDate: '2026-11-15', singleRoomCount: 1 }),
+  ]
+
+  it('keeps running totals of cost, night exposure and change across versions', () => {
+    const rows = buildAccrualRows(chain, [dr], [], '2026-10-01')
+    // Original: 2 x 110 x 14 nights. Cancellation: -110 x 10 nights. Extension: same rooms, so nothing more.
+    expect(rows.map((r) => r.lineCost)).toEqual([3080, -1100, 0])
+    expect(rows.map((r) => r.contractCost)).toEqual([3080, 1980, 1980])
+    expect(rows.map((r) => r.roomNights)).toEqual([28, 18, 18])
+    expect(rows.map((r) => r.costChange)).toEqual([null, -1100, -1100])
+    // The total is what the contract costs: 2 rooms x 4 nights + 1 room x 10 nights
+    expect(sumAccrual(rows)).toMatchObject({ contractCost: 1980, roomNights: 18 })
+  })
+
+  it('counts to date only until the next version starts', () => {
+    const rows = buildAccrualRows(chain, [dr], [], '2026-12-01')
+    expect(rows.map((r) => r.roomNightsToDate)).toEqual([8, 6, 4])
+    expect(sumAccrual(rows).costToDate).toBe(1980)
+  })
+
+  it('stops an overlapped version at the next start, and charges a gap', () => {
+    const toDate = (nextStart: string) =>
+      buildAccrualRows([contract({ id: 1 }), contract({ id: 2, version: 1, startDate: nextStart, endDate: '2026-11-21' })], [dr], [], '2027-01-01')[0].roomNightsToDate
+    expect(toDate('2026-11-08')).toBe(14)
+    expect(toDate('2026-11-13')).toBe(24)
+  })
+
+  it('charges a version that only extends the stay earlier for its own nights', () => {
+    const rows = buildAccrualRows(
+      [contract({ id: 1 }), contract({ id: 2, version: 1, startDate: '2026-10-29', endDate: '2026-11-01' })],
+      [dr],
+      [],
+      '2027-01-01',
+    )
+    expect(rows.map((r) => r.lineCost)).toEqual([2200, 660])
+    expect(rows.map((r) => r.contractCost)).toEqual([2200, 2860])
+    expect(rows.map((r) => r.roomNightsToDate)).toEqual([20, 6])
   })
 
   it('lists each VCN number once across all versions of a contract', () => {

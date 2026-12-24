@@ -30,15 +30,15 @@ const inputs = (over: Partial<NcsInputs> = {}): NcsInputs => ({
 })
 
 describe('buildNcsSiteSummary', () => {
-  it('summarises a hotel: contracted rooms, who is in house on the report date, and what has accrued', () => {
+  it('summarises a hotel: contracted rooms, who is in house on the report date, and the contract total', () => {
     const [row] = buildNcsSiteSummary(inputs())
     expect(row).toMatchObject({
       droNumber: '789-25', drFullName: '789-25 Winter Storm', hotelName: 'Seaside Inn',
       contractedRooms: 9, // 5 + 3 + 1
       roomsToday: 2, costToday: 220, clientsToday: 3, clientsToDate: 3, roomsToDate: 2,
     })
-    // 5 nights elapsed (Nov 1 to Nov 6): (5x110 + 3x130 + 1x110) per night = 1050 -> 5,250
-    expect(row.costToDate).toBe(5250)
+    // All 10 contracted nights, whatever the report date: (5x110 + 3x130 + 1x110) per night = 1050 -> 10,500
+    expect(row.contractTotal).toBe(10500)
   })
 
   it('does not count a client who has checked out, is not yet checked in, or is on a contract not in effect', () => {
@@ -54,7 +54,7 @@ describe('buildNcsSiteSummary', () => {
   })
 
   it('moves "today" with the report date', () => {
-    expect(buildNcsSiteSummary(inputs({ asOf: '2026-11-01' }))[0]).toMatchObject({ roomsToday: 0, costToDate: 0 })
+    expect(buildNcsSiteSummary(inputs({ asOf: '2026-11-01' }))[0]).toMatchObject({ roomsToday: 0, contractTotal: 10500 })
     expect(buildNcsSiteSummary(inputs({ asOf: '2026-12-31' }))[0]).toMatchObject({ roomsToday: 0 })
   })
 
