@@ -37,7 +37,7 @@ It creates the deploy identity and the `test` and `production` GitHub environmen
 
 | Prompt | Answer |
 |---|---|
-| Name prefix | 3 to 12 lowercase letters and numbers, different for each environment. **Type your own**: the suggested value is too long and the deploy fails. |
+| Name prefix | 3 to 12 lowercase letters and numbers, different for each environment. The suggested value works. |
 | SQL admin login and password | Keep a copy; you enter them again in step 7. Password: 16 to 128 characters from `A-Z a-z 0-9 ! @ # % ^ * _ + = . -` |
 | Entra sign-in enabled? | `true`. A new environment has no email sender yet, so Microsoft is the only way to sign in the first time. |
 | First admin email | Your own address. Left blank, a built-in address becomes the administrator. |

@@ -92,7 +92,7 @@ For a private registry, also supply `registryServer`, `registryUsername`, and `r
 ```powershell
 $resourceGroup = "rg-lodging-ops"
 $location = "eastus2"
-$namePrefix = "lodgingops123"
+$namePrefix = "lodge123"
 $sqlPassword = Read-Host "SQL admin password" -AsSecureString
 $plainPassword = [System.Net.NetworkCredential]::new("", $sqlPassword).Password
 
