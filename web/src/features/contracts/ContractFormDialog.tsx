@@ -641,6 +641,7 @@ export function ContractFormDialog({
               </div>
             )}
             </fieldset>
+            {record && !isAmendmentDraft && <RecordStamp record={record} />}
           </DialogContent>
           {mode === 'edit' && contractId && (
             <DialogActions position="start">
@@ -656,11 +657,6 @@ export function ContractFormDialog({
                   Generate Contract
                 </Button>
               ))}
-            </DialogActions>
-          )}
-          {record && !isAmendmentDraft && (
-            <DialogActions position="start">
-              <RecordStamp record={record} />
             </DialogActions>
           )}
           <DialogActions position="end">
