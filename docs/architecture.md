@@ -128,6 +128,7 @@ REST under `/api`. Swagger is at `/swagger` in Development; the table groups eve
 |---|---|
 | Core records | `clients`, `hotels`, `lodging-requests`, `contracts` (incl. signing and reservation report), `disaster-responses` |
 | DR User | `dr-requests` |
+| Welcome message | `welcome-message` |
 | Reference data | `lookups`, `directory`, `maps` |
 | Reports | `reports` |
 | Administration | `settings`, `users`, `roles`, `deleted-items`, `test-data` (Development/Test only) |

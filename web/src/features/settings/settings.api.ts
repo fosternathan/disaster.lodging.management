@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import type { AppSetting } from '../../api/types';
+import { WELCOME_MESSAGE_KEY } from '../welcome/welcome.api';
 
 const KEY = 'appSettings';
 
@@ -34,6 +35,7 @@ export function useUpdateAppSetting() {
       (await apiClient.put<AppSetting>(`/settings/${id}`, { value })).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [KEY] });
+      queryClient.invalidateQueries({ queryKey: [WELCOME_MESSAGE_KEY] });
       queryClient.invalidateQueries({ queryKey: ['auditLogs'] });
     },
   });

@@ -49,6 +49,9 @@ public class SettingsController : ControllerBase
         // The browser is shown a mask for a saved secret; if that mask is sent back unchanged, keep the real value rather than saving the mask over it.
         if (AppSettingKeys.IsSecret(entity.Key) && value == SecretMask) return ToDto(entity);
 
+        if (entity.Key is AppSettingKeys.WelcomeMessage or AppSettingKeys.DrWelcomeMessage && value.Length > AppSettingKeys.WelcomeMessageMaxLength)
+            return BadRequest($"Value is too long: a welcome message can be up to {AppSettingKeys.WelcomeMessageMaxLength:N0} characters.");
+
         // Secrets are encrypted before they are stored; everything else is saved as typed.
         entity.Value = AppSettingKeys.IsSecret(entity.Key) && _secrets is not null ? _secrets.Protect(value) : value;
         await _db.SaveChangesAsync(ct);

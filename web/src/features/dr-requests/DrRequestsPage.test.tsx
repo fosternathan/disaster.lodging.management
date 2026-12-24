@@ -18,6 +18,7 @@ vi.mock('./drRequests.api', async (orig) => ({
   useDrClients: () => ({ data: [{ id: 5, firstName: 'Alex', lastName: 'Smith' }] }),
   useSubmitDrRequest: () => mocks.submit,
 }))
+vi.mock('../welcome/WelcomeMessage', () => ({ WelcomeMessage: () => <div>DR welcome</div> }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { displayName: 'Pat Submitter', role: 'DrUser' }, isAdmin: false, canEdit: false }) }))
 
 import { DrRequestsPage } from './DrRequestsPage'
@@ -51,6 +52,7 @@ describe('DR user Lodging Requests page', () => {
 
   it('lists every submission in the shared grid with its toolbar and status', () => {
     renderPage()
+    expect(screen.getByText('DR welcome')).toBeInTheDocument()
     expect(screen.getByText('123-26C-Smith-01')).toBeInTheDocument()
     expect(screen.getByText('In Progress')).toBeInTheDocument()
     expect(screen.getByText('Hilton')).toBeInTheDocument()

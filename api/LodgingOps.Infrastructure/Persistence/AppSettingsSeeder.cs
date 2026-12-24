@@ -13,7 +13,7 @@ public static class AppSettingsSeeder
         var missing = AppSettingKeys.Known.Where(k => !existing.Contains(k.Key)).ToList();
         if (missing.Count == 0) return 0;
 
-        db.AppSettings.AddRange(missing.Select(k => new AppSetting { Key = k.Key, Value = string.Empty, Description = k.Description }));
+        db.AppSettings.AddRange(missing.Select(k => new AppSetting { Key = k.Key, Value = AppSettingKeys.InitialValues.GetValueOrDefault(k.Key, string.Empty), Description = k.Description }));
         await db.SaveChangesAsync(ct);
         return missing.Count;
     }

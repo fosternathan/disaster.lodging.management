@@ -50,6 +50,7 @@ vi.mock('./settings/testData.api', (orig) => fakeModule(orig))
 vi.mock('./audit-logs/auditLogs.api', (orig) => fakeModule(orig))
 vi.mock('./reports/reports.api', (orig) => fakeModule(orig))
 vi.mock('./home/home.api', () => ({ useHomeFigures: () => ({ data: mocks.homeFigures }) }))
+vi.mock('./welcome/welcome.api', () => ({ WELCOME_MESSAGE_KEY: 'welcomeMessage', useWelcomeMessage: () => ({ data: undefined }) }))
 vi.mock('./lodging-requests/directory.api', () => ({ useRequestorDirectory: () => ({ data: [], isError: false, isLoading: false }) }))
 vi.mock('../components/HotelsMap', () => ({ HotelsMap: () => null }))
 vi.mock('../auth/AuthContext', () => ({
@@ -885,6 +886,19 @@ describe('Settings screen', () => {
     expect(screen.getByText('EmailFrom')).toBeInTheDocument()
     expect(screen.getByText('ops@example.org')).toBeInTheDocument()
     expect(screen.getAllByText('(not set)').length).toBeGreaterThan(0)
+  })
+
+  it('edits a welcome message in the rich text editor without showing its HTML in the grid', async () => {
+    mocks.data.appSettings = [
+      { id: 9, key: 'WelcomeMessage', displayName: 'Welcome Message', value: '<h2>Hello</h2>', description: null, modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
+    ]
+    const user = renderPage(<SettingsPage />)
+
+    expect(screen.getByText('Formatted message')).toBeInTheDocument()
+    expect(screen.queryByText('<h2>Hello</h2>')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit WelcomeMessage' }))
+    expect(screen.getByRole('textbox', { name: 'Value' })).toContainHTML('<h2>Hello</h2>')
   })
 
   it('filters rows with the search box', async () => {
