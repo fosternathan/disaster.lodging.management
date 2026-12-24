@@ -251,6 +251,42 @@ public class ContractAmendmentService
         return Outcome<ContractDto>.Created(amended.ToDto(_currentUser.IsAdmin));
     }
 
+    /// <summary>
+    /// The next version of a Contract with the same terms, from <paramref name="startDate"/> to the current end date (the
+    /// canvas app's "Duplicate"). The version duplicated is closed off at that date and its Lodging Requests move forward.
+    /// Signed dates, documents and links stay on the version they belong to.
+    /// </summary>
+    public async Task<Outcome<ContractDto>> DuplicateAsync(int contractId, DateOnly startDate, CancellationToken ct)
+    {
+        var previous = await _db.Contracts.WithTaxes()
+            .Include(c => c.LodgingRequests)
+            .Include(c => c.AdditionalLodgingRequests)
+            .FirstOrDefaultAsync(c => c.Id == contractId && !c.IsHidden, ct);
+        if (previous is null) return NotFound();
+
+        var maxVersion = await _db.Contracts.Where(c => c.ContractId == previous.ContractId).MaxAsync(c => c.Version, ct);
+        if (previous.Version != maxVersion) return BadRequest("Only the latest version of a contract can be duplicated.");
+        if (startDate < previous.StartDate || startDate > previous.EndDate)
+            return BadRequest("The new start date must be within the current contract dates.");
+
+        var next = previous.CreateNextVersion(maxVersion + 1);
+        next.StartDate = startDate;
+        previous.EndDate = startDate;
+        _db.Contracts.Add(next);
+        await _db.SaveChangesAsync(ct);
+
+        var carried = previous.LodgingRequests.ToList();
+        foreach (var request in carried) request.ContractId = next.Id;
+        foreach (var link in previous.AdditionalLodgingRequests.ToList()) link.ContractId = next.Id;
+        await _db.SaveChangesAsync(ct);
+
+        next.Hotel = await _db.Hotels.FindAsync([next.HotelId], ct);
+        next.DisasterResponse = await _db.DisasterResponses.FindAsync([next.DisasterResponseId], ct);
+        next.LodgingRequests = carried;
+        _logger.LogInformation("Contract {ContractId} duplicated as v{Version} by {User}.", next.ContractId, next.Version, _currentUser.UserName);
+        return Outcome<ContractDto>.Created(next.ToDto(_currentUser.IsAdmin));
+    }
+
     private static string? Under(string roomType, int newCount, int assigned) =>
         newCount < assigned
             ? $"Cannot reduce {roomType} rooms to {newCount}: {assigned} are already assigned to Lodging Requests on this Contract. Reduce the assigned rooms first."

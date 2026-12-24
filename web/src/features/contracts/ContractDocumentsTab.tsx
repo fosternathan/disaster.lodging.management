@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import {
   Button,
   Checkbox,
+  Field,
+  Select,
   Link,
   MessageBar,
   MessageBarBody,
@@ -25,7 +27,10 @@ export interface PendingUpload {
   key: string;
   file: File;
   adminOnly: boolean;
+  category?: string;
 }
+
+const DOCUMENT_CATEGORIES = ['Contract', 'Amendment', 'Folio', 'Invoice', 'Receipt', 'Reservation report', 'Other'];
 
 interface ContractDocumentsTabProps {
   contractId: number;
@@ -35,14 +40,18 @@ interface ContractDocumentsTabProps {
   onAddUpload: (upload: PendingUpload) => void;
   onRemovePending: (key: string) => void;
   onRemoveExisting: (documentId: number) => void;
+  /** Saved documents whose visibility will change on Save. */
+  visibility?: Map<number, boolean>;
+  onSetAdminOnly?: (documentId: number, adminOnly: boolean) => void;
 }
 
 /** The Documents tab: saved documents plus the ones queued for upload and the ones queued for removal. Nothing is written until Save. */
-export function ContractDocumentsTab({ contractId, documents, pendingUploads, removedDocumentIds, onAddUpload, onRemovePending, onRemoveExisting }: ContractDocumentsTabProps) {
+export function ContractDocumentsTab({ contractId, documents, pendingUploads, removedDocumentIds, onAddUpload, onRemovePending, onRemoveExisting, visibility = new Map(), onSetAdminOnly }: ContractDocumentsTabProps) {
   const tab = useTabStyles();
   const { isAdmin } = useAuth();
   const downloadDocument = useDownloadContractDocument();
   const [uploadAdminOnly, setUploadAdminOnly] = useState(false);
+  const [category, setCategory] = useState(DOCUMENT_CATEGORIES[0]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -60,10 +69,17 @@ export function ContractDocumentsTab({ contractId, documents, pendingUploads, re
             style={{ display: 'none' }}
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) onAddUpload({ key: `${Date.now()}-${file.name}`, file, adminOnly: isAdmin && uploadAdminOnly });
+              if (file) onAddUpload({ key: `${Date.now()}-${file.name}`, file, adminOnly: isAdmin && uploadAdminOnly, category });
               e.target.value = '';
             }}
           />
+          <Field label="Category for new files" style={{ width: 220 }}>
+            <Select value={category} onChange={(_, d) => setCategory(d.value)}>
+              {DOCUMENT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </Select>
+          </Field>
           <Button
             appearance="secondary"
             icon={<ArrowUploadRegular />}
@@ -77,15 +93,16 @@ export function ContractDocumentsTab({ contractId, documents, pendingUploads, re
             <TableHeader>
               <TableRow>
                 <TableHeaderCell>File Name</TableHeaderCell>
+                <TableHeaderCell style={{ width: 150 }}>Category</TableHeaderCell>
                 <TableHeaderCell style={{ width: 100 }}>Size</TableHeaderCell>
                 <TableHeaderCell style={{ width: 140 }}>Uploaded</TableHeaderCell>
-                <TableHeaderCell style={{ width: 80 }} />
+                <TableHeaderCell style={{ width: 220 }} />
               </TableRow>
             </TableHeader>
             <TableBody>
               {(documents ?? []).filter((d) => !removedDocumentIds.has(d.id)).length === 0 && pendingUploads.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4}>No documents uploaded yet.</TableCell>
+                  <TableCell colSpan={5}>No documents uploaded yet.</TableCell>
                 </TableRow>
               )}
               {pendingUploads.map((u) => (
@@ -95,6 +112,7 @@ export function ContractDocumentsTab({ contractId, documents, pendingUploads, re
                     <em style={{ marginLeft: 8 }}>Pending — saved when you click Save</em>
                     {u.adminOnly && <strong style={{ marginLeft: 8, color: tokens.colorPaletteRedForeground1 }}>Admin only</strong>}
                   </TableCell>
+                  <TableCell>{u.category}</TableCell>
                   <TableCell>{(u.file.size / 1024).toFixed(0)} KB</TableCell>
                   <TableCell>—</TableCell>
                   <TableCell>
@@ -104,7 +122,7 @@ export function ContractDocumentsTab({ contractId, documents, pendingUploads, re
                   </TableCell>
                 </TableRow>
               ))}
-              {(documents ?? []).filter((d) => !removedDocumentIds.has(d.id)).map((d) => (
+              {(documents ?? []).filter((d) => !removedDocumentIds.has(d.id)).map((saved) => ({ ...saved, adminOnly: visibility.get(saved.id) ?? saved.adminOnly })).map((d) => (
                 <TableRow key={d.id} style={d.adminOnly ? { backgroundColor: tokens.colorPaletteYellowBackground1 } : undefined}>
                   <TableCell>
                     <Link as="button" onClick={() => downloadDocument.mutate({ contractId, documentId: d.id, fileName: d.fileName })}>
@@ -112,9 +130,15 @@ export function ContractDocumentsTab({ contractId, documents, pendingUploads, re
                     </Link>
                     {d.adminOnly && <strong style={{ marginLeft: 8, color: tokens.colorPaletteRedForeground1 }}>Admin only</strong>}
                   </TableCell>
+                  <TableCell>{d.category}</TableCell>
                   <TableCell>{(d.sizeBytes / 1024).toFixed(0)} KB</TableCell>
                   <TableCell>{d.createdAtUtc.slice(0, 10)}</TableCell>
                   <TableCell>
+                    {isAdmin && onSetAdminOnly && (
+                      <Button appearance="subtle" size="small" onClick={() => onSetAdminOnly(d.id, !d.adminOnly)}>
+                        {d.adminOnly ? 'Make visible to all' : 'Make admin only'}
+                      </Button>
+                    )}
                     <Tooltip content={`Delete ${d.fileName}`} relationship="label">
                       <Button
                         appearance="subtle"

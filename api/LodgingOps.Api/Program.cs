@@ -42,6 +42,7 @@ builder.Services.AddScoped<ILodgingRequestService, LodgingRequestService>();
 builder.Services.AddScoped<ContractWriter>();
 builder.Services.AddScoped<ContractAmendmentService>();
 builder.Services.AddScoped<ContractDocumentService>();
+builder.Services.AddScoped<DisasterArchiveService>();
 builder.Services.AddScoped<ReservationReportService>();
 builder.Services.AddLodgingOpsDocumentStorage(builder.Configuration);
 builder.Services.AddLodgingOpsEmail();

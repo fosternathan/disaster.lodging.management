@@ -34,10 +34,13 @@ interface ContractLinksTabProps {
   onAdd: (link: PendingLink) => void;
   onRemovePending: (key: string) => void;
   onRemoveExisting: (linkId: number) => void;
+  /** Saved links whose visibility will change on Save. */
+  visibility?: Map<number, boolean>;
+  onSetAdminOnly?: (linkId: number, adminOnly: boolean) => void;
 }
 
 /** The Links tab: saved links plus the ones queued to add or remove, and the form for a new one. Nothing is written until Save. */
-export function ContractLinksTab({ links, pendingLinks, removedLinkIds, onAdd, onRemovePending, onRemoveExisting }: ContractLinksTabProps) {
+export function ContractLinksTab({ links, pendingLinks, removedLinkIds, onAdd, onRemovePending, onRemoveExisting, visibility = new Map(), onSetAdminOnly }: ContractLinksTabProps) {
   const tab = useTabStyles();
   const { isAdmin } = useAuth();
   const [newLinkName, setNewLinkName] = useState('');
@@ -52,7 +55,7 @@ export function ContractLinksTab({ links, pendingLinks, removedLinkIds, onAdd, o
               <TableRow>
                 <TableHeaderCell>Name</TableHeaderCell>
                 <TableHeaderCell>URL</TableHeaderCell>
-                <TableHeaderCell style={{ width: 80 }} />
+                <TableHeaderCell style={{ width: 220 }} />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -76,7 +79,7 @@ export function ContractLinksTab({ links, pendingLinks, removedLinkIds, onAdd, o
                   </TableCell>
                 </TableRow>
               ))}
-              {(links ?? []).filter((l) => !removedLinkIds.has(l.id)).map((l) => (
+              {(links ?? []).filter((l) => !removedLinkIds.has(l.id)).map((saved) => ({ ...saved, adminOnly: visibility.get(saved.id) ?? saved.adminOnly })).map((l) => (
                 <TableRow key={l.id} style={l.adminOnly ? { backgroundColor: tokens.colorPaletteYellowBackground1 } : undefined}>
                   <TableCell>{l.name}{l.adminOnly && <strong style={{ marginLeft: 8, color: tokens.colorPaletteRedForeground1 }}>Admin only</strong>}</TableCell>
                   <TableCell>
@@ -85,6 +88,11 @@ export function ContractLinksTab({ links, pendingLinks, removedLinkIds, onAdd, o
                     </Link>
                   </TableCell>
                   <TableCell>
+                    {isAdmin && onSetAdminOnly && (
+                      <Button appearance="subtle" size="small" onClick={() => onSetAdminOnly(l.id, !l.adminOnly)}>
+                        {l.adminOnly ? 'Make visible to all' : 'Make admin only'}
+                      </Button>
+                    )}
                     <Tooltip content={`Delete ${l.name}`} relationship="label">
                       <Button
                         appearance="subtle"

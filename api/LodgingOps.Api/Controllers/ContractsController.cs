@@ -177,9 +177,9 @@ public class ContractsController : ControllerBase
     [EnableRateLimiting(LodgingOps.Api.Auth.RateLimiting.Heavy)]
     [RequestSizeLimit(ContractDocumentService.MaxDocumentSizeBytes)]
     [Authorize(Policy = Policies.CanEdit)]
-    public async Task<ActionResult<ContractDocumentDto>> UploadDocument(int contractId, IFormFile file, CancellationToken ct, [FromForm] bool adminOnly = false)
+    public async Task<ActionResult<ContractDocumentDto>> UploadDocument(int contractId, IFormFile file, CancellationToken ct, [FromForm] bool adminOnly = false, [FromForm] string? category = null)
     {
-        var outcome = await _documents.UploadAsync(contractId, file, adminOnly, ct);
+        var outcome = await _documents.UploadAsync(contractId, file, adminOnly, ct, category);
         return outcome.ToActionResult();
     }
 
@@ -196,6 +196,52 @@ public class ContractsController : ControllerBase
     {
         var outcome = await _documents.DeleteAsync(contractId, documentId, ct);
         return outcome.ToFailureResult() ?? NoContent();
+    }
+
+    [HttpPut("{contractId:int}/documents/{documentId:int}/admin-only")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<ContractDocumentDto>> SetDocumentAdminOnly(int contractId, int documentId, SetAdminOnlyDto dto, CancellationToken ct)
+    {
+        var outcome = await _documents.SetAdminOnlyAsync(contractId, documentId, dto.AdminOnly, ct);
+        return outcome.ToActionResult();
+    }
+
+    [HttpPut("{contractId:int}/links/{linkId:int}/admin-only")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<ContractLinkDto>> SetLinkAdminOnly(int contractId, int linkId, SetAdminOnlyDto dto, CancellationToken ct)
+    {
+        var entity = await _db.ContractLinks.FirstOrDefaultAsync(l => l.Id == linkId && l.ContractId == contractId, ct);
+        if (entity is null) return NotFound();
+
+        entity.AdminOnly = dto.AdminOnly;
+        await _db.SaveChangesAsync(ct);
+        return entity.ToDto();
+    }
+
+    /// <summary>Records that the hotel and the Red Cross have signed; the contract becomes Executed.</summary>
+    [HttpPut("{id:int}/signed-dates")]
+    [Authorize(Policy = Policies.CanEdit)]
+    public async Task<ActionResult<ContractDto>> MarkSigned(int id, ContractSignedDatesDto dto, CancellationToken ct)
+    {
+        var outcome = await _writer.SetSignedAsync(id, dto, ct);
+        return outcome.ToActionResult();
+    }
+
+    /// <summary>Clears both signed dates; an Executed contract goes back to Draft.</summary>
+    [HttpDelete("{id:int}/signed-dates")]
+    [Authorize(Policy = Policies.CanEdit)]
+    public async Task<ActionResult<ContractDto>> MarkNotSigned(int id, CancellationToken ct)
+    {
+        var outcome = await _writer.SetSignedAsync(id, null, ct);
+        return outcome.ToActionResult();
+    }
+
+    [HttpPost("{contractId:int}/duplicate")]
+    [Authorize(Policy = Policies.CanEdit)]
+    public async Task<ActionResult<ContractDto>> Duplicate(int contractId, DuplicateContractDto dto, CancellationToken ct)
+    {
+        var outcome = await _amendments.DuplicateAsync(contractId, dto.StartDate, ct);
+        return outcome.ToFailureResult() ?? CreatedAtAction(nameof(GetById), new { id = outcome.Value!.Id }, outcome.Value);
     }
 
     [HttpPost("{contractId:int}/links")]

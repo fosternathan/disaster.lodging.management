@@ -79,6 +79,10 @@ public class Contract : AuditableEntity
 
     public ContractStatus Status { get; set; } = ContractStatus.Draft;
 
+    /// <summary>When the hotel and the Red Cross signed. Both are set together (the contract is then Executed) or neither.</summary>
+    public DateOnly? HotelSignedDate { get; set; }
+    public DateOnly? RedCrossSignedDate { get; set; }
+
     /// <summary>DocuSign (or equivalent) envelope ID once sent for signature.</summary>
     public string? EnvelopeId { get; set; }
 
@@ -196,6 +200,17 @@ public class ContractDocument : AuditableEntity
 
     /// <summary>Visible and downloadable by Admins only.</summary>
     public bool AdminOnly { get; set; }
+
+    /// <summary>One of <see cref="DocumentCategory.All"/>.</summary>
+    public string Category { get; set; } = DocumentCategory.Contract;
+}
+
+/// <summary>What a Contract document is.</summary>
+public static class DocumentCategory
+{
+    public const string Contract = "Contract";
+    public const int MaxLength = 30;
+    public static readonly IReadOnlyList<string> All = [Contract, "Amendment", "Folio", "Invoice", "Receipt", "Reservation report", "Other"];
 }
 
 /// <summary>A named external link attached to a Contract — ported from the legacy ContractDetailsScreen's Links list.</summary>

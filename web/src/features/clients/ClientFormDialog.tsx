@@ -28,6 +28,8 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import { RecordStamp, type Stamped } from '../history/RecordStamp';
+import { RecordHistoryButton } from '../history/RecordHistoryButton';
 import { RichTextEditor, isRichTextEmpty } from '../../components/RichTextEditor';
 import { useDisasterResponses } from '../disaster-responses/disasterResponses.api';
 import { useLodgingRequests } from '../lodging-requests/lodgingRequests.api';
@@ -126,6 +128,8 @@ function petTypesToArray(value: string | null | undefined): string[] {
 }
 
 interface ClientFormDialogProps {
+  /** The saved record being edited, for its Created / Modified lines. */
+  record?: Stamped;
   /** Shown at the top of the dialog, e.g. the 'record was changed' banner. */
   notice?: ReactNode;
   mode: 'create' | 'edit';
@@ -141,7 +145,7 @@ interface ClientFormDialogProps {
   initialTab?: ClientFormTab;
 }
 
-export function ClientFormDialog({ notice, mode, open, onOpenChange, initialValue, isSubmitting, errorMessage, onSubmit, clientId, initialTab }: ClientFormDialogProps) {
+export function ClientFormDialog({ notice, mode, open, onOpenChange, initialValue, isSubmitting, errorMessage, onSubmit, clientId, initialTab, record }: ClientFormDialogProps) {
   const styles = useStyles();
   const { data: disasterResponses } = useDisasterResponses();
   const [form, setForm] = useState<UpsertClient>(initialValue);
@@ -421,7 +425,13 @@ export function ClientFormDialog({ notice, mode, open, onOpenChange, initialValu
               </div>
             )}
           </DialogContent>
-          <DialogActions>
+          {mode === 'edit' && record && (
+            <DialogActions position="start">
+              <RecordStamp record={record} />
+              {clientId != null && <RecordHistoryButton type="client" id={clientId} title="Client history" />}
+            </DialogActions>
+          )}
+          <DialogActions position="end">
             <DialogTrigger disableButtonEnhancement>
               <Button appearance="secondary">Cancel</Button>
             </DialogTrigger>

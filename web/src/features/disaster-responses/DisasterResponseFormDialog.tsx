@@ -22,6 +22,7 @@ import {
   makeStyles,
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import { RecordStamp, type Stamped } from '../history/RecordStamp';
 import { DataTable } from '../../components/DataTable';
 import {
   CLIENT_STATUS_LABELS,
@@ -81,6 +82,7 @@ export function disasterResponseToFormValues(dr: DisasterResponse): UpsertDisast
 }
 
 interface DisasterResponseFormDialogProps {
+  record?: Stamped;
   /** Shown at the top of the dialog, e.g. the 'record was changed' banner. */
   notice?: ReactNode;
   mode: 'create' | 'edit';
@@ -97,6 +99,7 @@ interface DisasterResponseFormDialogProps {
 }
 
 export function DisasterResponseFormDialog({
+  record,
   notice,
   mode,
   open,
@@ -397,7 +400,12 @@ export function DisasterResponseFormDialog({
               </div>
             )}
           </DialogContent>
-          <DialogActions>
+          {mode === 'edit' && record && (
+            <DialogActions position="start">
+              <RecordStamp record={record} />
+            </DialogActions>
+          )}
+          <DialogActions position="end">
             <DialogTrigger disableButtonEnhancement>
               <Button appearance="secondary">Cancel</Button>
             </DialogTrigger>

@@ -27,6 +27,8 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import { RecordStamp, type Stamped } from '../history/RecordStamp';
+import { RecordHistoryButton } from '../history/RecordHistoryButton';
 import { RichTextEditor, isRichTextEmpty } from '../../components/RichTextEditor';
 import { GoToButton } from '../../components/GoToButton';
 import {
@@ -119,6 +121,8 @@ export function hotelToFormValues(hotel: Hotel): UpsertHotel {
 }
 
 interface HotelFormDialogProps {
+  /** The saved record being edited, for its Created / Modified lines. */
+  record?: Stamped;
   /** Shown at the top of the dialog, e.g. the 'record was changed' banner. */
   notice?: ReactNode;
   mode: 'create' | 'edit';
@@ -135,7 +139,7 @@ interface HotelFormDialogProps {
   initialTab?: HotelFormTab;
 }
 
-export function HotelFormDialog({ notice, mode, open, onOpenChange, initialValue, isSubmitting, errorMessage, onSubmit, hotelId, initialTab }: HotelFormDialogProps) {
+export function HotelFormDialog({ notice, mode, open, onOpenChange, initialValue, isSubmitting, errorMessage, onSubmit, hotelId, initialTab, record }: HotelFormDialogProps) {
   const styles = useStyles();
   const navigate = useNavigate();
   const location = useLocation();
@@ -415,7 +419,13 @@ export function HotelFormDialog({ notice, mode, open, onOpenChange, initialValue
               </div>
             )}
           </DialogContent>
-          <DialogActions>
+          {mode === 'edit' && record && (
+            <DialogActions position="start">
+              <RecordStamp record={record} />
+              {hotelId != null && <RecordHistoryButton type="hotel" id={hotelId} title="Hotel history" />}
+            </DialogActions>
+          )}
+          <DialogActions position="end">
             <DialogTrigger disableButtonEnhancement>
               <Button appearance="secondary">Cancel</Button>
             </DialogTrigger>

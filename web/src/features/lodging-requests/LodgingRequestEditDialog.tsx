@@ -22,6 +22,7 @@ import {
   makeStyles,
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import { RecordHistoryButton } from '../history/RecordHistoryButton';
 import { useHotels } from '../hotels/hotels.api';
 import { useContracts } from '../contracts/contracts.api';
 import { useLodgingRequests } from './lodgingRequests.api';
@@ -414,6 +415,7 @@ export function LodgingRequestEditDialog({ notice, target, open, onOpenChange, i
             <div className={styles.footerInfo}>
               {!isDraft && <Caption1>Created: {target.createdBy} {new Date(target.createdAtUtc).toLocaleString()}</Caption1>}
               {!isDraft && <Caption1>Modified: {target.modifiedBy} {new Date(target.modifiedAtUtc).toLocaleString()}</Caption1>}
+              {!isDraft && <RecordHistoryButton type="lodging-request" id={target.id} title="Lodging request history" />}
             </div>
             <DialogTrigger disableButtonEnhancement>
               <Button appearance="secondary">Cancel</Button>

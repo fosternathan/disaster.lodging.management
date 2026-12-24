@@ -35,8 +35,8 @@ visibility and CSV export as every grid (see [Data grids](data-grids.md); it is 
 | Hotel | Single / Double / ADA / Conference room counts and their rates |
 | Terms | Two columns. First: Reservation Type (Client / FTAP / Staff / OC, from the Reservation Type lookup), Cancellation Policy (24 / 48 / 72 / 73+ hours); second: Payment Method with the fields it asks for (**PO # / Details**; card last four and funded amount), **Confirmation Number** (the hotel's), Daily and One-Time Pet Fee, Daily Parking Fee, Daily Tax Rate, Notes |
 | Lodging Requests | Which requests this contract covers. A **staff** contract (Reservation Type *Staff*) can only have staff requests (no client); client requests belong on client contracts. The picker hides client requests for a staff contract and the API rejects them. It shows each request's VCN Number beside its Request Id (a dash when it has none) and can be searched by it |
-| Documents | Upload, download and delete files — PDF, DOC, DOCX, XLSX or PNG |
-| Links | Named external URLs |
+| Documents | Upload, download and delete files — PDF, DOC, DOCX, XLSX or PNG. Each has a category (Contract, Amendment, Folio, Invoice, Receipt, Reservation report, Other). Admins can switch a saved document between *Admin only* and visible to all; the change is saved with the contract |
+| Links | Named external URLs, which Admins can switch the same way |
 
 Which billing fields appear depends on the payment method's options on the [Lookups](settings.md#lookups) page: **Is a card** asks for Card Last Four and Card Funded Amount, **Requires a description** asks for **PO # / Details**. Both fields are optional, and saving clears whatever the chosen method does not ask for. Amendments carry both numbers forward.
 
@@ -51,6 +51,19 @@ On the contract's **Hotel** tab:
 - **Additional Taxes** adds as many extra taxes as needed (city, state, local, ...). Each picks a **Tax Type** from the Tax Type lookup (admins manage it on the Lookups page with **New Tax Type**) and a flat amount per room per night, which is added to **every** room type.
 
 A room type's daily tax is therefore its own tax (or the contract rate) plus all additional taxes. The per-night cost is each room type's `count x (rate + daily tax)` summed (conference rooms included), and the contract total is that times the number of nights. The form, the contract document values (`SingleRoomTaxAmount`, `SingleRoomTaxStatus`, `TotalContractValue`, ...) and amendments all use the same rule; an amendment starts with the previous version's taxes.
+
+## Signed dates and Duplicate
+
+Two row actions for Full Access and Admin users:
+
+- **Signed dates** records when the hotel and the Red Cross signed. Both dates are required and cannot be in the future; saving
+  makes the contract's Signed Status *Executed*. **Mark not signed** clears them and returns an Executed contract to *Draft*.
+  A Voided contract cannot be marked signed.
+- **Duplicate** (latest version only) creates the next version with the same rooms, rates, taxes and terms from a new start date
+  within the current dates. The current version ends on that date and its Lodging Requests move to the new one. Signed dates,
+  documents and links stay on the old version.
+
+The contract dialog also shows who created and last changed the contract.
 
 ## Reservation Report
 
@@ -83,7 +96,7 @@ The API reads them at startup, so restart it after changing one. Host examples: 
 - A request other than a New one is completed straight away.
 - A New client request is completed when its assigned Single, Double and ADA rooms cover the rooms asked for.
 - Staff rooms are never assigned, so New staff requests are covered by the contract's own Single, Double and ADA rooms. Requests already Completed keep their rooms, then the oldest is filled first.
-- Conference rooms do not count, and Cancelled requests are not changed.
+- A New staff request's conference rooms must also be covered, by the contract's conference rooms. Cancelled requests are not changed.
 
 ## Contract document in PandaDoc
 

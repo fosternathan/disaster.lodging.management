@@ -284,6 +284,8 @@ export interface ContractTax {
 
 export interface Contract {
   id: number;
+  hotelSignedDate?: string | null;
+  redCrossSignedDate?: string | null;
   contractId: number;
   version: number;
   changeDescription?: string | null;
@@ -393,6 +395,7 @@ export interface ContractDocument {
   id: number;
   contractId: number;
   fileName: string;
+  category: string;
   contentType: string;
   sizeBytes: number;
   createdAtUtc: string;
@@ -413,7 +416,7 @@ export interface ContractLink {
 export type UpsertContract = Omit<
   Contract,
   'id' | 'contractId' | 'version' | 'changeDescription' | 'hotelName' | 'lodgingRequestCount' | 'lodgingRequestIds' | 'versionRequestId' | 'staffRequestNumbers' | 'availability' | 'status' | 'envelopeId' | 'signingStatus' | 'signingStatusCheckedAtUtc' | 'signedDocumentPath' | 'errorMessage' |
-  'createdAtUtc' | 'createdBy' | 'modifiedAtUtc' | 'modifiedBy' | 'amendments' | 'documents' | 'links'
+  'createdAtUtc' | 'createdBy' | 'modifiedAtUtc' | 'modifiedBy' | 'amendments' | 'documents' | 'links' | 'hotelSignedDate' | 'redCrossSignedDate'
 >;
 
 export interface AppSetting {

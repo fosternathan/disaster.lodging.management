@@ -62,7 +62,9 @@ public record ContractDto(
     DateTime? SigningStatusCheckedAtUtc = null,
     string? RowVersion = null,
     string? DirectBillPoNumber = null,
-    string? ConfirmationNumber = null);
+    string? ConfirmationNumber = null,
+    DateOnly? HotelSignedDate = null,
+    DateOnly? RedCrossSignedDate = null);
 
 /// <summary>An additional daily tax on a contract (city, state, local, ...): the TaxType lookup row and a flat amount per room per night.</summary>
 public record ContractTaxDto(int TaxTypeId, string TaxTypeName, decimal Amount);
@@ -174,7 +176,8 @@ public record ContractDocumentDto(
     long SizeBytes,
     DateTime CreatedAtUtc,
     string CreatedBy,
-    bool AdminOnly);
+    bool AdminOnly,
+    string Category);
 
 public record ContractLinkDto(
     int Id,
@@ -186,3 +189,11 @@ public record ContractLinkDto(
     bool AdminOnly);
 
 public record CreateContractLinkDto(string Name, string Url, bool AdminOnly = false);
+
+/// <summary>Switches a saved document or link between Admins only and everyone who can see the contract.</summary>
+public record SetAdminOnlyDto(bool AdminOnly);
+
+public record ContractSignedDatesDto(DateOnly HotelSignedDate, DateOnly RedCrossSignedDate);
+
+/// <summary>A new version with the same terms, starting on <see cref="StartDate"/>.</summary>
+public record DuplicateContractDto(DateOnly StartDate);

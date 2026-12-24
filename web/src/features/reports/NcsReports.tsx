@@ -46,7 +46,7 @@ const SITE_SUMMARY_COLUMNS: ColumnDef<NcsSiteSummaryRow>[] = [
   summary.numeric('costToday', 'Cost: Today', 170, (r) => r.costToday, formatMoney),
   summary.numeric('clientsToDate', '# Clients: To-Date', 220, (r) => r.clientsToDate),
   summary.numeric('roomsToDate', '# Rooms: To-Date', 210, (r) => r.roomsToDate),
-  summary.numeric('costToDate', 'Cost: To-Date', 190, (r) => r.costToDate, formatMoney),
+  summary.numeric('contractTotal', 'Cost: Contract Total', 240, (r) => r.contractTotal, formatMoney),
   summary.numeric('clientsToday', '# Clients: Today', 210, (r) => r.clientsToday),
 ];
 
@@ -67,7 +67,7 @@ export function NcsSiteSummaryView({ report }: { report: Report }) {
         { label: 'Contracted rooms', value: formatCount(rows.reduce((s, r) => s + r.contractedRooms, 0)) },
         { label: 'Rooms today', value: formatCount(rows.reduce((s, r) => s + r.roomsToday, 0)) },
         { label: 'Cost today', value: formatMoney(rows.reduce((s, r) => s + r.costToday, 0)) },
-        { label: 'Cost to date', value: formatMoney(rows.reduce((s, r) => s + r.costToDate, 0)) },
+        { label: 'Cost: contract total', value: formatMoney(rows.reduce((s, r) => s + r.contractTotal, 0)) },
       ]}
     />
   );

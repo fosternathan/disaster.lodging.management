@@ -50,3 +50,27 @@ not apply these two date rules.
 
 Opening the dialog on a related tab from a link works too — the tab you left from is remembered in the browser history, so the
 browser Back button behaves the same way.
+
+## Archive, delete and import
+
+Admins only.
+
+**Archive** (the archive button on the DR's row) downloads one JSON file holding the DR with its feature flags and DR users, its
+clients, lodging requests, contracts (with amendments, taxes, links and document records) and the hotels they use. The file holds
+personal details; keep it somewhere secure. Document files themselves stay in the app's document storage, and the audit history
+(including Room Number History) is not in the file.
+
+**Also delete this disaster response** removes it after the file is downloaded. It asks for the DR number to be typed, and the API
+refuses unless the file still matches what is stored. Hotels are kept, a copy of the file is kept in document storage, and the
+delete is permanent: these records do not appear on *Deleted Items*. To bring them back, import the file.
+
+**Import** (top of the list) adds a file's records:
+
+- **Into the DR it came from** (the default, matched by DR number and fiscal year, and created if missing). Request IDs stay the
+  same; the import is refused if any of them already exist.
+- **Into a different DR.** Request IDs are renumbered with that DR's number, continuing after its existing requests; `-A1`
+  amendment endings and VCN suffixes are kept.
+
+Hotels are reused when name, address, city and state match. Contract numbers that would clash are moved up. Documents whose file
+is not in this environment's storage (for example, an archive moved from Test to Production) are left out and counted in the
+result. Each Tax Type the file uses must exist on the Lookups page. The import saves everything or nothing.

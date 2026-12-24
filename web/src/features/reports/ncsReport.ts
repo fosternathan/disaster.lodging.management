@@ -111,11 +111,11 @@ export interface NcsSiteSummaryRow {
   costToday: number
   clientsToDate: number
   roomsToDate: number
-  costToDate: number
+  contractTotal: number
   clientsToday: number
 }
 
-/** One row per disaster response and hotel: what is contracted, what is in use on the report date, and what has accrued. */
+/** One row per disaster response and hotel: what is contracted, what is in use on the report date, and what the contracts cost in total. */
 export function buildNcsSiteSummary(inputs: NcsInputs): NcsSiteSummaryRow[] {
   const { contractById, clientById, latest, perNight, inHouse, clientRequests } = prepare(inputs)
   const drById = new Map(inputs.disasterResponses.map((d) => [d.id, d]))
@@ -156,7 +156,7 @@ export function buildNcsSiteSummary(inputs: NcsInputs): NcsSiteSummaryRow[] {
       costToday,
       clientsToDate: people(clientsToDateIds),
       roomsToDate: here.reduce((sum, r) => sum + assignedRooms(r), 0),
-      costToDate: accrued.filter((a) => a.disasterResponseId === disasterResponseId && a.hotelId === hotelId).reduce((sum, a) => sum + a.costToDate, 0),
+      contractTotal: accrued.filter((a) => a.disasterResponseId === disasterResponseId && a.hotelId === hotelId).reduce((sum, a) => sum + a.lineCost, 0),
       clientsToday: people(clientsTodayIds),
     }
   })

@@ -393,6 +393,9 @@ namespace LodgingOps.Infrastructure.Persistence.Migrations
                     b.Property<int>("HotelId")
                         .HasColumnType("int");
 
+                    b.Property<DateOnly?>("HotelSignedDate")
+                        .HasColumnType("date");
+
                     b.Property<bool>("IsHidden")
                         .HasColumnType("bit");
 
@@ -417,6 +420,9 @@ namespace LodgingOps.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("RedCrossResponsibleForIncidentals")
                         .HasColumnType("bit");
+
+                    b.Property<DateOnly?>("RedCrossSignedDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("ReservationType")
                         .IsRequired()
@@ -561,6 +567,13 @@ namespace LodgingOps.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("AdminOnly")
                         .HasColumnType("bit");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("Contract");
 
                     b.Property<string>("ContentType")
                         .IsRequired()

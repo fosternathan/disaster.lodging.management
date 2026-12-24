@@ -24,6 +24,20 @@ Reports are shortcut tiles that open either a **built-in screen** (computed live
 Built-in reports are always live; they read the same data as the grids. Each screen has the standard grid features
 ([Data grids](data-grids.md)) where it shows a table.
 
+### How contract versions add up
+
+The Accrual Report and the NCS Site Summary leave out voided versions and charge each remaining version what it *adds* to
+the contract, over the nights to the contract's final end date:
+
+- **First version:** all its rooms (or its full nightly cost).
+- **Later version:** the change from the version before, which is negative when rooms are cancelled.
+- **A version that only extends the stay earlier:** its own rooms (or cost) over its own nights.
+
+On the Accrual Report, **Contract Cost**, **Total Night Exposure** and **Change** are running totals of those amounts over the
+contract's versions, and the summary cards add the per-version amounts. **Room Nights To Date** and **Cost To Date** count from
+a version's start date to the Report Date, stopping where the next version starts. The NCS Site Summary's
+**Cost: Contract Total** is the same amount for each hotel, whatever the Report Date.
+
 ## Managing reports (Admin)
 
 **Reports** under Administration (`/admin/reports`) is a grid of every report with *Order, Display Name, Type, Power BI Embed URL,

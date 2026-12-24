@@ -27,6 +27,7 @@ import {
   type SelectTabEventHandler,
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
+import { RecordStamp, type Stamped } from '../history/RecordStamp';
 import { AddRegular, DeleteRegular, DocumentAddRegular, DocumentDismissRegular, DocumentTableRegular } from '@fluentui/react-icons';
 import { ContractLodgingRequestsTab } from './ContractLodgingRequestsTab';
 import { ContractDocumentsTab, type PendingUpload } from './ContractDocumentsTab';
@@ -182,6 +183,7 @@ interface ContractFormDialogProps {
   /** Edit/view only, admins: the signing-document actions next to the Reservation Report. The caller owns the dialogs and calls. */
   /** An amendment's new version before it is saved: the Hotel and Disaster Response stay as they are. */
   isAmendmentDraft?: boolean;
+  record?: Stamped;
   signing?: { status: string; hasDocument: boolean; busy?: boolean; onGenerate: () => void; onRemove: () => void };
 }
 
@@ -189,6 +191,7 @@ type ContractTab = 'details' | 'rooms' | 'rates' | 'terms' | 'lodgingRequests' |
 
 export function ContractFormDialog({
   notice,
+  record,
   mode,
   readOnly = false,
   open,
@@ -236,6 +239,8 @@ export function ContractFormDialog({
   const [removedDocumentIds, setRemovedDocumentIds] = useState<Set<number>>(new Set());
   const [pendingLinks, setPendingLinks] = useState<PendingLink[]>([]);
   const [removedLinkIds, setRemovedLinkIds] = useState<Set<number>>(new Set());
+  const [documentVisibility, setDocumentVisibility] = useState<Map<number, boolean>>(new Map());
+  const [linkVisibility, setLinkVisibility] = useState<Map<number, boolean>>(new Map());
 
   const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
   const roomLines = [
@@ -279,6 +284,8 @@ export function ContractFormDialog({
       setRemovedDocumentIds(new Set());
       setPendingLinks([]);
       setRemovedLinkIds(new Set());
+      setDocumentVisibility(new Map());
+      setLinkVisibility(new Map());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -613,6 +620,8 @@ export function ContractFormDialog({
                   onAddUpload={(upload) => setPendingUploads((current) => [...current, upload])}
                   onRemovePending={(key) => setPendingUploads((current) => current.filter((x) => x.key !== key))}
                   onRemoveExisting={(id) => setRemovedDocumentIds((current) => new Set([...current, id]))}
+                  visibility={documentVisibility}
+                  onSetAdminOnly={(id, adminOnly) => setDocumentVisibility((current) => new Map(current).set(id, adminOnly))}
                 />
               </div>
             )}
@@ -626,6 +635,8 @@ export function ContractFormDialog({
                   onAdd={(link) => setPendingLinks((current) => [...current, link])}
                   onRemovePending={(key) => setPendingLinks((current) => current.filter((x) => x.key !== key))}
                   onRemoveExisting={(id) => setRemovedLinkIds((current) => new Set([...current, id]))}
+                  visibility={linkVisibility}
+                  onSetAdminOnly={(id, adminOnly) => setLinkVisibility((current) => new Map(current).set(id, adminOnly))}
                 />
               </div>
             )}
@@ -647,6 +658,11 @@ export function ContractFormDialog({
               ))}
             </DialogActions>
           )}
+          {record && !isAmendmentDraft && (
+            <DialogActions position="start">
+              <RecordStamp record={record} />
+            </DialogActions>
+          )}
           <DialogActions position="end">
             <DialogTrigger disableButtonEnhancement>
               <Button appearance="secondary">{readOnly ? 'Close' : 'Cancel'}</Button>
@@ -654,7 +670,9 @@ export function ContractFormDialog({
             {!readOnly && (
               <Button appearance="primary" disabled={!canSubmit || isSubmitting} onClick={() => onSubmit(form, [...selectedLodgingRequestIds], {
                 ...NO_ATTACHMENT_CHANGES,
-                uploads: pendingUploads.map((u) => ({ file: u.file, adminOnly: u.adminOnly })),
+                uploads: pendingUploads.map((u) => ({ file: u.file, adminOnly: u.adminOnly, category: u.category })),
+                documentVisibility: [...documentVisibility].map(([documentId, adminOnly]) => ({ documentId, adminOnly })),
+                linkVisibility: [...linkVisibility].map(([linkId, adminOnly]) => ({ linkId, adminOnly })),
                 removedDocumentIds: [...removedDocumentIds],
                 newLinks: pendingLinks.map(({ name, url, adminOnly }) => ({ name, url, adminOnly })),
                 removedLinkIds: [...removedLinkIds],
