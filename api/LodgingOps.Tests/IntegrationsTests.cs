@@ -48,8 +48,10 @@ public sealed class IntegrationsTests(ApiPipelineTests.ApiFactory factory) : ICl
             db.AppUsers.Add(user);
             db.UserSessions.Add(new UserSession
             {
-                AppUser = user, TokenHash = EmailSignInService.HashToken(EmailSignInService.TokenPrefix + "integration-admin"),
-                CreatedAtUtc = DateTime.UtcNow, ExpiresAtUtc = DateTime.UtcNow.AddHours(1),
+                AppUser = user,
+                TokenHash = EmailSignInService.HashToken(EmailSignInService.TokenPrefix + "integration-admin"),
+                CreatedAtUtc = DateTime.UtcNow,
+                ExpiresAtUtc = DateTime.UtcNow.AddHours(1),
             });
             db.SaveChanges();
         }
