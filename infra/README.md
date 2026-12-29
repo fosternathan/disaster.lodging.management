@@ -250,7 +250,7 @@ To rotate, set a new value and redeploy the app, then the reports.
 ### Application credentials
 
 The API's credentials are also kept in the vault: `Email--SmtpUsername`, `Email--SmtpPassword`, `MailboxImport--Username`,
-`MailboxImport--Password`, `DocumentSigning--ApiKey` (PandaDoc), and the SQL admin login and password (`Sql--AdminUsername`,
+`MailboxImport--Password`, `DocumentSigning--ApiKey` (PandaDoc), `LodgingApi--Key` (lets DIMS read hotels by DR, see [Integrations](../docs/features/integrations.md)), and the SQL admin login and password (`Sql--AdminUsername`,
 `Sql--AdminPassword`). [`scripts/Set-AppSecrets.ps1`](../scripts/Set-AppSecrets.ps1) works on one environment at a time (`-Environment test`
 or `production`):
 

@@ -56,7 +56,7 @@ public class AuthorizationPolicyTests
     [Fact]
     public void Every_declared_policy_is_one_the_app_registers()
     {
-        var known = new[] { Policies.CanEdit, Policies.Admin };
+        var known = new[] { Policies.CanEdit, Policies.Admin, Policies.Integration };
         var unknown = typeof(AuthController).Assembly.GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t))
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(PolicyAssert.PolicyOf))

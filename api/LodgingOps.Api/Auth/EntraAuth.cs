@@ -48,7 +48,9 @@ public static class EntraAuth
         services.AddAuthentication(LodgingOpsScheme)
             .AddPolicyScheme(LodgingOpsScheme, "Lodging Ops sign-in", options =>
                 options.ForwardDefaultSelector = context => SchemeFor(context.Request.Headers.Authorization.ToString(), entra))
-            .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, _ => { });
+            .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, _ => { })
+            // Another application's server, for the api/integrations endpoints only.
+            .AddScheme<AuthenticationSchemeOptions, IntegrationKeyAuthenticationHandler>(IntegrationKeyAuthenticationHandler.SchemeName, _ => { });
 
         // Every endpoint needs a signed-in user who maps to a role (an active user on the Users page, or a DR user group member).
         // CanEdit and Admin are declared on controller actions with [Authorize(Policy = ...)]; see Policies.

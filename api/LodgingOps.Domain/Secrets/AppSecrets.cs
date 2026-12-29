@@ -23,6 +23,8 @@ public static class AppSecrets
     public const string MailboxImportUsername = "MailboxImport:Username";
     public const string MailboxImportPassword = "MailboxImport:Password";
     public const string DocumentSigningApiKey = "DocumentSigning:ApiKey";
+    /// <summary>The key another application (DIMS) sends to read hotels by DR. DIMS holds the same value under the same name.</summary>
+    public const string LodgingApiKey = "LodgingApi:Key";
 
     /// <summary>
     /// Key Vault secret name for each configuration key the API loads. Key Vault names allow only letters, digits and hyphens,
@@ -41,6 +43,7 @@ public static class AppSecrets
         ("MailboxImport--Username", MailboxImportUsername),
         ("MailboxImport--Password", MailboxImportPassword),
         ("DocumentSigning--ApiKey", DocumentSigningApiKey),
+        ("LodgingApi--Key", LodgingApiKey),
     ];
 
     /// <summary>The value if it is a real one; empty for a missing, blank or still-placeholder value.</summary>
