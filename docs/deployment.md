@@ -134,7 +134,7 @@ These settings are on GitHub, not in the code, so a fork does not inherit them.
 
 | Setting | Effect |
 |---|---|
-| Ruleset *main: changes only through a pull request* | Nobody, including the owner, can push to, force-push or delete `main` directly. No approval count, because GitHub does not let people approve their own pull requests |
+| Ruleset *main: changes only through a pull request* | Nobody, including the owner, can push to, force-push or delete `main` directly. No approval count, because GitHub does not let people approve their own pull requests. The eight test, infrastructure and security checks must pass; if a job in `deploy.yml` or `security.yml` is renamed or removed, update this ruleset or pull requests will wait for the old name forever |
 | Ruleset *main: only the owner can merge* | Only repository administrators can update `main`. In a personal repository that is the owner alone |
 | `test` and `production` environments | Deploy from `main` only |
 | `production` environment | Also waits for the owner's approval |

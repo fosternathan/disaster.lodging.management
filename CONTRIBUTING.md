@@ -53,7 +53,8 @@ dotnet format api/LodgingOps.slnx --verify-no-changes
 ```
 
 The pull request runs these again, plus browser tests, infrastructure validation and a security scan. If you are new here, the
-owner may have to approve the run before it starts. Fix failing checks before asking for a review.
+owner may have to approve the run before it starts. They must all pass before
+the pull request can be merged.
 
 ## Review and merge
 
