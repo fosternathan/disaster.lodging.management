@@ -49,6 +49,12 @@ Review the Azure network and database settings before storing production data.
 
 To run your own copy in Azure, follow the [step-by-step deployment instructions](docs/deployment.md#deploy-it-step-by-step).
 
+Only the repository owner can deploy from this repository. Deploy your own copy from a fork.
+
+## Contributing
+
+Changes are welcome through pull requests. See the [contributor guide](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE)

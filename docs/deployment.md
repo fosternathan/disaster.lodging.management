@@ -21,7 +21,7 @@ Follow these in order for a new Azure subscription. Commands are PowerShell 7, r
 
 ### 2. Get your own copy
 
-Fork the repository (or push a copy to a new one) and clone it. In a fork, open the **Actions** tab and enable workflows.
+Only the owner of a repository can deploy from it, so fork this one under your personal account (or push a copy to a new repository) and clone it. In a fork, open the **Actions** tab and enable workflows.
 
 ### 3. Set the alert address
 
@@ -93,7 +93,8 @@ Add required reviewers to the `production` environment (**Settings → Environme
 
 - **Pull requests** run only the four check jobs; nothing is deployed.
 - **Pushes to `main`** deploy to the `test` environment.
-- **Manual run** (*Actions → Test and deploy → Run workflow*) deploys `test` or `production`.
+- **Manual run** (*Actions → Test and deploy → Run workflow*) deploys `test` or `production`, from `main` only.
+- **Only the repository owner can deploy.** The publish and deploy jobs are skipped when anyone else starts or re-runs the workflow.
 - **Test results** — the backend and frontend jobs write a totals table and the list of failed tests to the job summary,
   and upload their results as 30-day artifacts (`results-backend`, `results-frontend`, `results-e2e`, `results-iac`).
 - **Deploys are serialized per environment.** The `deploy` job has a concurrency group, so a second deploy waits for the first
@@ -126,6 +127,17 @@ Configure Azure federated credentials for GitHub OIDC for the repository and eac
 (for example `repo:fosternathan/disaster.lodging.management:environment:test`), and grant that identity permission to create resources and role
 assignments in each resource group. Keep test and production in separate resource groups with distinct name prefixes, and add
 required reviewers to the `production` environment.
+
+### Who can merge and deploy
+
+These settings are on GitHub, not in the code, so a fork does not inherit them.
+
+| Setting | Effect |
+|---|---|
+| Ruleset *main: changes only through a pull request* | Nobody, including the owner, can push to, force-push or delete `main` directly. No approval count, because GitHub does not let people approve their own pull requests. The eight test, infrastructure and security checks must pass; if a job in `deploy.yml` or `security.yml` is renamed or removed, update this ruleset or pull requests will wait for the old name forever |
+| Ruleset *main: only the owner can merge* | Only repository administrators can update `main`. In a personal repository that is the owner alone |
+| `test` and `production` environments | Deploy from `main` only |
+| `production` environment | Also waits for the owner's approval |
 
 ## Entra app registrations (Terraform)
 
