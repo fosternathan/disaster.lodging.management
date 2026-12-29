@@ -543,8 +543,12 @@ if (-not $SkipGitHub) {
   }
   foreach ($envName in $Environments) {
     $v = $envValues[$envName]
-    & gh api --method PUT "repos/$Repo/environments/$envName" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not create GitHub environment $envName." }
+    # Create it only when missing: a PUT without settings can clear an existing environment's reviewers and branch rule.
+    & gh api "repos/$Repo/environments/$envName" 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      & gh api --method PUT "repos/$Repo/environments/$envName" | Out-Null
+      if ($LASTEXITCODE -ne 0) { throw "Could not create GitHub environment $envName." }
+    }
 
     Set-GhSecret 'AZURE_CLIENT_ID' $appId $envName
     Set-GhSecret 'AZURE_TENANT_ID' $TenantId $envName
