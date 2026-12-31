@@ -2,6 +2,7 @@ using LodgingOps.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using LodgingOps.Application.Abstractions;
 using LodgingOps.Application.Dtos;
+using LodgingOps.Application.Mapping;
 using LodgingOps.Domain.Entities;
 using LodgingOps.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -51,6 +52,15 @@ public class SettingsController : ControllerBase
 
         if (entity.Key is AppSettingKeys.WelcomeMessage or AppSettingKeys.DrWelcomeMessage && value.Length > AppSettingKeys.WelcomeMessageMaxLength)
             return BadRequest($"Value is too long: a welcome message can be up to {AppSettingKeys.WelcomeMessageMaxLength:N0} characters.");
+
+        if (entity.Key == AppSettingKeys.DocumentSigningProvider)
+        {
+            if (SigningProviders.Find(value) is not { } provider)
+                return BadRequest($"Signing Provider must be one of: {string.Join(", ", SigningProviders.All)}.");
+            value = provider;
+        }
+        if (entity.Key is AppSettingKeys.PandaDocFieldMapping or AppSettingKeys.DocuSignFieldMapping && SigningFieldMapping.Validate(value) is { } problem)
+            return BadRequest($"{AppSettingKeys.DisplayNameFor(entity.Key)}: {problem}");
 
         // Secrets are encrypted before they are stored; everything else is saved as typed.
         entity.Value = AppSettingKeys.IsSecret(entity.Key) && _secrets is not null ? _secrets.Protect(value) : value;

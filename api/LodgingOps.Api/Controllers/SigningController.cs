@@ -2,33 +2,71 @@ using LodgingOps.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using LodgingOps.Application.Abstractions;
 using LodgingOps.Application.Dtos;
+using LodgingOps.Application.Mapping;
+using LodgingOps.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LodgingOps.Api.Controllers;
 
-/// <summary>Admin-only read access to the document signing tool (PandaDoc), through <see cref="IDocumentSigningProvider"/>.</summary>
+/// <summary>
+/// Admin-only read access to the document signing tools (PandaDoc and DocuSign), through <see cref="IDocumentSigningProvider"/>.
+/// Every read uses the tool chosen on the Settings page; the template reads also take <c>?provider=</c>, so a tool can be set up
+/// before it is switched on.
+/// </summary>
 [ApiController]
 [Route("api/signing")]
 public class SigningController : ControllerBase
 {
-    private readonly ICurrentUserService _currentUser;
-    private readonly IDocumentSigningProvider _signing;
+    private readonly IDocumentSigningProviders _signing;
+    private readonly IDocumentSigningSettings _settings;
     private readonly ILogger<SigningController> _logger;
 
-    public SigningController(ICurrentUserService currentUser, IDocumentSigningProvider signing, ILogger<SigningController> logger)
+    public SigningController(IDocumentSigningProviders signing, IDocumentSigningSettings settings, ILogger<SigningController> logger)
     {
-        _currentUser = currentUser;
         _signing = signing;
+        _settings = settings;
         _logger = logger;
     }
 
-    [HttpGet("templates")]
+    /// <summary>The signing tools, which one is active, and what each still needs before it can create contract documents.</summary>
+    [HttpGet("providers")]
     [Authorize(Policy = Policies.Admin)]
-    public async Task<ActionResult<List<SigningTemplateDto>>> GetTemplates(CancellationToken ct)
+    public async Task<ActionResult<List<SigningProviderDto>>> GetProviders(CancellationToken ct)
     {
         try
         {
-            var templates = await _signing.ListTemplatesAsync(ct);
+            var active = (await _signing.GetActiveAsync(ct)).Name;
+            var result = new List<SigningProviderDto>();
+            foreach (var name in SigningProviders.All)
+            {
+                if (_signing.Find(name) is not { } tool) continue;
+                var settings = await _settings.GetForAsync(name, ct);
+                var missing = (await tool.MissingCredentialsAsync(ct)).ToList();
+                if (settings.ContractTemplateId.Length == 0) missing.Add($"{name} Contract Template setting");
+                if (settings.AmendmentTemplateId.Length == 0) missing.Add($"{name} Amendment Template setting");
+                result.Add(new SigningProviderDto(name, name == active, missing.Count == 0, missing));
+            }
+            return result;
+        }
+        catch (DocumentSigningException ex)
+        {
+            return Failed(ex);
+        }
+    }
+
+    /// <summary>The names of the app's values: what a template field can be named after, or mapped to in a Field Mapping setting.</summary>
+    [HttpGet("values")]
+    [Authorize(Policy = Policies.Admin)]
+    public ActionResult<List<string>> GetValues() => ContractSigningTokens.ValueNames.Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    [HttpGet("templates")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<List<SigningTemplateDto>>> GetTemplates([FromQuery] string? provider, CancellationToken ct)
+    {
+        if (UnknownProvider(provider) is { } problem) return BadRequest(problem);
+        try
+        {
+            var templates = await (await ToolAsync(provider, ct)).ListTemplatesAsync(ct);
             return templates.Select(t => new SigningTemplateDto(t.Id, t.Name)).ToList();
         }
         catch (DocumentSigningException ex)
@@ -39,12 +77,36 @@ public class SigningController : ControllerBase
 
     [HttpGet("templates/{templateId}")]
     [Authorize(Policy = Policies.Admin)]
-    public async Task<ActionResult<SigningTemplateDetailsDto>> GetTemplate(string templateId, CancellationToken ct)
+    public async Task<ActionResult<SigningTemplateDetailsDto>> GetTemplate(string templateId, [FromQuery] string? provider, CancellationToken ct)
     {
+        if (UnknownProvider(provider) is { } problem) return BadRequest(problem);
         try
         {
-            var t = await _signing.GetTemplateDetailsAsync(templateId, ct);
+            var t = await (await ToolAsync(provider, ct)).GetTemplateDetailsAsync(templateId, ct);
             return new SigningTemplateDetailsDto(t.Id, t.Name, [.. t.Roles], [.. t.Tokens], [.. t.Fields]);
+        }
+        catch (DocumentSigningException ex)
+        {
+            return Failed(ex);
+        }
+    }
+
+    /// <summary>Every token and field on a template, with the app value that fills each one.</summary>
+    [HttpGet("templates/{templateId}/fields")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<List<SigningTemplateFieldDto>>> GetTemplateFields(string templateId, [FromQuery] string? provider, CancellationToken ct)
+    {
+        if (UnknownProvider(provider) is { } problem) return BadRequest(problem);
+        try
+        {
+            var tool = await ToolAsync(provider, ct);
+            var fields = (await tool.GetTemplateDetailsAsync(templateId, ct)).FieldDetails ?? [];
+            var mapping = (await _settings.GetForAsync(tool.Name, ct)).FieldMapping;
+            // Filling a template with each value's own name shows which value lands where, by the same rules as a real document.
+            var names = SigningFieldMapping.Apply(ContractSigningTokens.ValueNames.ToDictionary(n => n), mapping);
+            var filledBy = SigningValueMatcher.Match(fields.Where(f => f.Fillable).Select(f => f.Name), names);
+            return fields.Select(f => new SigningTemplateFieldDto(f.Name, f.Type, f.Role, f.Fillable, f.HasDefault, f.Options?.ToList(),
+                f.Fillable ? filledBy.GetValueOrDefault(f.Name) : null)).ToList();
         }
         catch (DocumentSigningException ex)
         {
@@ -58,7 +120,7 @@ public class SigningController : ControllerBase
     {
         try
         {
-            var documents = await _signing.ListDocumentsAsync(search, ct);
+            var documents = await (await _signing.GetActiveAsync(ct)).ListDocumentsAsync(search, ct);
             return documents.Select(ToDto).ToList();
         }
         catch (DocumentSigningException ex)
@@ -73,13 +135,20 @@ public class SigningController : ControllerBase
     {
         try
         {
-            return ToDto(await _signing.GetDocumentAsync(documentId, ct));
+            return ToDto(await (await _signing.GetActiveAsync(ct)).GetDocumentAsync(documentId, ct));
         }
         catch (DocumentSigningException ex)
         {
             return Failed(ex);
         }
     }
+
+    private async Task<IDocumentSigningProvider> ToolAsync(string? provider, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(provider) ? await _signing.GetActiveAsync(ct)
+            : _signing.Find(provider) ?? throw new DocumentSigningException($"{provider} is not available.");
+
+    private static string? UnknownProvider(string? provider) =>
+        SigningProviders.Find(provider) is null ? $"provider must be one of: {string.Join(", ", SigningProviders.All)}." : null;
 
     private static SigningDocumentDto ToDto(SigningDocument d) => new(d.Id, d.Name, d.Status, d.WebUrl);
 

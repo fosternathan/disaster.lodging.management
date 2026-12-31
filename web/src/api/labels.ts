@@ -131,12 +131,13 @@ export function formatContractVersion(contractId: number, version: number): stri
   return `${contractId}-${version}`;
 }
 
-/** PandaDoc document statuses (lower-case, as the API saves them) and how they read in the grid. */
+/** Signing tool document statuses (lower-case, as the API saves them) and how they read in the grid. */
 const SIGNING_STATUS_LABELS: Record<string, string> = {
   uploaded: 'Uploaded',
   draft: 'Draft',
   sent: 'Sent',
   viewed: 'Viewed',
+  signed: 'Signed',
   waiting_approval: 'Waiting approval',
   rejected: 'Rejected',
   approved: 'Approved',
@@ -155,6 +156,7 @@ const SIGNING_STATUS_COLORS: Record<string, PillColor> = {
   viewed: 'warning',
   waiting_approval: 'warning',
   approved: 'brand',
+  signed: 'brand',
   waiting_pay: 'warning',
   paid: 'brand',
   completed: 'success',
@@ -164,7 +166,7 @@ const SIGNING_STATUS_COLORS: Record<string, PillColor> = {
   voided: 'informative',
 };
 
-/** Text for a saved PandaDoc status; an unknown one is shown as-is, with underscores as spaces. */
+/** Text for a saved signing status; an unknown one is shown as-is, with underscores as spaces. */
 export function formatSigningStatus(status: string): string {
   return SIGNING_STATUS_LABELS[status] ?? status.replace(/_/g, ' ');
 }

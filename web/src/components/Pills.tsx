@@ -83,7 +83,7 @@ export function LodgingRequestTypePill({ type, label }: { type: LodgingRequestAc
   );
 }
 
-/** The contract's PandaDoc document status; a dash when there is no document or it has not been checked yet. */
+/** The contract's signing document status; a dash when there is no document or it has not been checked yet. */
 export function SigningStatusPill({ status }: { status?: string | null }) {
   if (!status) return <>—</>;
   return <Pill color={signingStatusColor(status)}>{formatSigningStatus(status)}</Pill>;

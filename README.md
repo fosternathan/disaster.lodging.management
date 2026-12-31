@@ -12,7 +12,7 @@ contract, send the contracts for signature and follow the figures on a dashboard
   location search and a map.
 - **Lodging requests:** new requests, extensions, cancellations and moves, entered in the app or imported from email. DR users
   get their own simple view to submit and follow requests.
-- **Contracts:** versioned amendments, taxes and fees, documents, e-signature through PandaDoc and a reservation report to
+- **Contracts:** versioned amendments, taxes and fees, documents, e-signature through PandaDoc or DocuSign and a reservation report to
   download or email.
 - **Reports:** built-in accrual, cumulative reservation and site reports, plus embedded Power BI reports.
 - **Access and accountability:** sign in with Microsoft or an emailed code, role-based permissions, field-level change history,

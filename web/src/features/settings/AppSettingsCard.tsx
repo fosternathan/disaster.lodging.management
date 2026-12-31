@@ -8,6 +8,7 @@ import {
   Input,
   MessageBar,
   MessageBarBody,
+  Option,
   Spinner,
   Table,
   TableBody,
@@ -23,6 +24,7 @@ import { EditRegular, SearchRegular } from '@fluentui/react-icons';
 import { useAppSettings, useUpdateAppSetting } from './settings.api';
 import { getErrorMessage } from '../../api/errors';
 import type { AppSetting } from '../../api/types';
+import { Dropdown } from '../../components/Dropdown';
 import { isRichTextEmpty, RichTextEditor } from '../../components/RichTextEditor';
 
 /**
@@ -37,6 +39,9 @@ const settingLabel = (s: AppSetting) => s.displayName?.trim() || s.key;
 
 /** Settings stored as HTML and edited with the rich text editor. */
 const isRichText = (s: AppSetting) => s.key === 'WelcomeMessage' || s.key === 'DrWelcomeMessage';
+
+/** Settings that take one of a few values, and what they are (the API checks them too). */
+const CHOICES: Record<string, string[]> = { DocumentSigningProvider: ['PandaDoc', 'DocuSign'] };
 
 export function AppSettingsCard() {
   const { data, isLoading, isError } = useAppSettings();
@@ -160,6 +165,15 @@ export function AppSettingsCard() {
               </>
             ) : isRichText(editing) ? (
               <RichTextEditor key={editing.id} ariaLabel="Value" value={draft} onChange={setDraft} />
+            ) : CHOICES[editing.key] ? (
+              <Dropdown
+                aria-label="Value"
+                value={draft}
+                selectedOptions={[draft]}
+                onOptionSelect={(_, d) => d.optionValue && setDraft(d.optionValue)}
+              >
+                {CHOICES[editing.key].map((choice) => <Option key={choice} value={choice}>{choice}</Option>)}
+              </Dropdown>
             ) : (
               <Textarea aria-label="Value" rows={4} value={draft} onChange={(_, d) => setDraft(d.value)} />
             )}

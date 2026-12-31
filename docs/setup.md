@@ -92,7 +92,7 @@ resource group name, or set `AZURE_MAPS_RESOURCE_GROUP`). It stores the key in .
 and in `AZURE_MAPS_KEY` in the root `.env` (git-ignored) for Docker Compose. Run `az login` first. If anything is missing
 it prints why and exits without failing setup; re-run it later once the key is available.
 
-## Local email and PandaDoc credentials
+## Local email and signing credentials
 
 Locally the API reads the same credentials it reads from Key Vault in Azure, from .NET user-secrets (run these from the repo root):
 
@@ -104,7 +104,27 @@ dotnet user-secrets set "MailboxImport:Password" "<password>" --project api/Lodg
 dotnet user-secrets set "DocumentSigning:ApiKey" "<pandadoc api key>" --project api/LodgingOps.Api
 ```
 
-The SMTP and mailbox-import settings and the PandaDoc templates are not on the Settings page either: they are kept in Key Vault (see [infra/README.md](../infra/README.md)), and locally they are set the same way under their `Email:`, `MailboxImport:` and `DocumentSigning:` keys.
+The SMTP and mailbox-import settings are not on the Settings page either: they are kept in Key Vault (see [infra/README.md](../infra/README.md)), and locally they are set the same way under their `Email:` and `MailboxImport:` keys. Which signing tool is used, and each tool's templates, are on the [Settings](features/settings.md) page.
+
+### DocuSign
+
+The API signs in to DocuSign as one user with [JWT Grant](https://developers.docusign.com/platform/auth/jwt-get-token/). Once per environment:
+
+1. In DocuSign **Apps and Keys**, create an app. Note its **integration key**, the **user ID** of the user it will act as, and the **API account ID**. Generate an **RSA key pair** and save the private key as a `.pem` file outside the repository.
+2. Add any redirect URI to the app (for example `https://www.docusign.com`), then, signed in as that user, open this once and accept:
+   `https://account-d.docusign.com/oauth/auth?response_type=code&scope=signature%20impersonation&client_id=<integration key>&redirect_uri=<redirect uri>`
+   (use `account.docusign.com` for production).
+3. Save the credentials. In Azure, run [`scripts/Set-AppSecrets.ps1`](../scripts/Set-AppSecrets.ps1), which asks for the path of the `.pem` file. Locally:
+
+```powershell
+dotnet user-secrets set "DocuSign:Environment" "Demo" --project api/LodgingOps.Api
+dotnet user-secrets set "DocuSign:IntegrationKey" "<integration key>" --project api/LodgingOps.Api
+dotnet user-secrets set "DocuSign:UserId" "<user id>" --project api/LodgingOps.Api
+dotnet user-secrets set "DocuSign:PrivateKey" (Get-Content <path to key.pem> -Raw) --project api/LodgingOps.Api
+```
+
+`DocuSign:Environment` is `Demo` (the default) or `Production`. `DocuSign:AccountId` is optional: without it the user's default account is used.
+`GET /api/signing/providers` lists what is still missing for each tool.
 
 ## Task reference
 

@@ -80,6 +80,7 @@ const SETTINGS = [
   { id: 2, key: 'DRResEmailTo', value: '', description: null, modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 6, key: 'MailboxImportEnabled', value: 'false', description: 'Enabled', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 8, key: 'MailboxImportPollMinutes', value: '', description: 'Minutes', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
+  { id: 20, key: 'DocumentSigningProvider', value: 'PandaDoc', description: 'Provider', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 14, key: 'DocumentSigningContractTemplateId', value: 'tpl-contract', description: 'Contract template', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 15, key: 'DocumentSigningAmendmentTemplateId', value: '', description: 'Amendment template', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 16, key: 'DocumentSigningRecipientRole', value: 'Hotel', description: 'Role', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
@@ -419,7 +420,7 @@ describe('Contracts screen', () => {
     mocks.data.contracts = [{ ...CONTRACTS[0], envelopeId: 'doc-1', signingStatus: 'waiting_approval' }, CONTRACTS[1]]
     renderPage(<ContractsListPage />)
 
-    expect(screen.getByRole('columnheader', { name: /PandaDoc Status/ })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Signing Status/ })).toBeInTheDocument()
     expect(screen.getByText('Waiting approval')).toBeInTheDocument()
     expect(screen.queryByText('Completed')).not.toBeInTheDocument()
   })
@@ -455,7 +456,7 @@ describe('Contracts screen', () => {
     const removeIcon = () => screen.getAllByRole('button', { name: /^Remove the signing document from contract 42-0/ })[0]
     await user.click(removeIcon())
     expect(mocks.mutations.useRemoveSigningDocument.mutate).not.toHaveBeenCalled() // asks first
-    expect(await screen.findByText(/archives the draft for contract 42-0 in PandaDoc/)).toBeInTheDocument()
+    expect(await screen.findByText(/archives the draft for contract 42-0 in the signing tool/)).toBeInTheDocument()
     await user.click(within((await screen.findByText(/archives the draft for contract 42-0/)).closest('[role="dialog"]') as HTMLElement).getByRole('button', { name: 'Cancel', hidden: true }))
     await waitFor(() => expect(screen.queryByText(/archives the draft for contract 42-0/)).not.toBeInTheDocument())
     expect(mocks.mutations.useRemoveSigningDocument.mutate).not.toHaveBeenCalled()
@@ -560,7 +561,7 @@ describe('Contracts screen', () => {
     const withDoc = screen.getByRole('dialog', { hidden: true })
     expect(within(withDoc).queryByRole('button', { name: 'Generate Contract', hidden: true })).not.toBeInTheDocument()
     await again.click(within(withDoc).getByRole('button', { name: 'Remove Contract', hidden: true }))
-    expect(await screen.findByText(/archives the draft for contract 42-0 in PandaDoc/)).toBeInTheDocument() // confirmation first
+    expect(await screen.findByText(/archives the draft for contract 42-0 in the signing tool/)).toBeInTheDocument() // confirmation first
     expect(mocks.mutations.useRemoveSigningDocument.mutate).not.toHaveBeenCalled()
     cleanup()
 
@@ -980,6 +981,18 @@ describe('Settings screen', () => {
     expect(screen.getByRole('button', { name: 'Edit DocumentSigningAmendmentTemplateId' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit DocumentSigningRecipientRole' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit DocumentSigning' })).not.toBeInTheDocument()
+  })
+
+  it('chooses the signing provider from a list instead of typing it', async () => {
+    const user = renderPage(<SettingsPage />)
+
+    await user.click(screen.getByRole('button', { name: 'Edit DocumentSigningProvider' }))
+    const editor = screen.getByRole('region', { name: 'Edit DocumentSigningProvider' })
+    await user.click(within(editor).getByRole('combobox', { name: 'Value' }))
+    await user.click(await screen.findByRole('option', { name: 'DocuSign' }))
+    await user.click(within(editor).getByRole('button', { name: 'Save' }))
+
+    expect(mocks.mutations.useUpdateAppSetting.mutate).toHaveBeenCalledWith({ id: 20, value: 'DocuSign' }, expect.anything())
   })
 
   it('shows no Email, Mailbox Import or PandaDoc rows; those settings are kept in Key Vault', () => {

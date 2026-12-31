@@ -2,12 +2,18 @@ import { expect, test, type Page } from '@playwright/test';
 import { actAs, api, getSetting, setSetting, uniqueValue } from './helpers';
 
 // Each row shows the setting's friendly name; its edit button keeps the key in the accessible name. The SMTP and IMAP
-// connection details and the PandaDoc API key are in Key Vault, so they are not listed here.
+// connection details and the PandaDoc and DocuSign credentials are in Key Vault, so they are not listed here.
 const KNOWN_ROWS: [key: string, name: string][] = [
   ['DRResEmailTo', 'DR Reservation Email To'],
   ['DocumentSigningAmendmentTemplateId', 'PandaDoc Amendment Template'],
   ['DocumentSigningContractTemplateId', 'PandaDoc Contract Template'],
   ['DocumentSigningRecipientRole', 'PandaDoc Hotel Recipient Role'],
+  ['PandaDocFieldMapping', 'PandaDoc Field Mapping'],
+  ['DocumentSigningProvider', 'Signing Provider'],
+  ['DocuSignContractTemplateId', 'DocuSign Contract Template'],
+  ['DocuSignAmendmentTemplateId', 'DocuSign Amendment Template'],
+  ['DocuSignRecipientRole', 'DocuSign Hotel Recipient Role'],
+  ['DocuSignFieldMapping', 'DocuSign Field Mapping'],
   ['EmailFrom', 'Email From'],
   ['MailboxImportEnabled', 'Mailbox Import Enabled'],
   ['MailboxImportPollMinutes', 'Mailbox Import Poll Minutes'],

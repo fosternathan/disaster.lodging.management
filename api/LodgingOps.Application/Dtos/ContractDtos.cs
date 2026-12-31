@@ -156,6 +156,17 @@ public record RefreshSigningStatusResultDto(int Checked, int Skipped, int Failed
 
 public record SigningTemplateDto(string Id, string Name);
 
+/// <summary>One token or field on a template, and which app value fills it.</summary>
+/// <param name="Type">The kind of field: "token", "text", "checkbox", "dropdown", "signature", ...</param>
+/// <param name="Role">The recipient role that owns the field, if any.</param>
+/// <param name="Fillable">False when only the signer completes it, or the template gives the app no way to fill it.</param>
+/// <param name="Options">The values a drop-down or radio group accepts.</param>
+/// <param name="AppValue">The app value that fills it, by name or by the Field Mapping setting; null when nothing does.</param>
+public record SigningTemplateFieldDto(string Name, string Type, string? Role, bool Fillable, bool HasDefault, List<string>? Options, string? AppValue);
+
+/// <summary>A signing tool the app can use, and what is still missing before it can create contract documents.</summary>
+public record SigningProviderDto(string Name, bool Active, bool Ready, List<string> Missing);
+
 /// <summary><see cref="Url"/> opens the document in the signing tool's own web app.</summary>
 public record SigningDocumentDto(string Id, string Name, string Status, string Url, List<string>? Warnings = null);
 

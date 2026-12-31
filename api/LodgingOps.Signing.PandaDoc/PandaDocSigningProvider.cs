@@ -15,6 +15,7 @@ public sealed class PandaDocSigningProvider : IDocumentSigningProvider
     public static readonly Uri ApiBaseAddress = new("https://api.pandadoc.com/public/v1/");
     private const string AppDocumentUrl = "https://app.pandadoc.com/a/#/documents/";
     private const int PageSize = 100;
+    private const int MaxTemplatePages = 20;
 
     private readonly HttpClient _http;
     private readonly IDocumentSigningSettings _settings;
@@ -28,13 +29,24 @@ public sealed class PandaDocSigningProvider : IDocumentSigningProvider
 
     public string Name => "PandaDoc";
 
+    public async Task<IReadOnlyList<string>> MissingCredentialsAsync(CancellationToken ct) =>
+        string.IsNullOrWhiteSpace((await _settings.GetForAsync(Name, ct)).ApiKey) ? ["PandaDoc API key (DocumentSigning--ApiKey)"] : [];
+
     /// <summary>The link that opens a document in the PandaDoc web app.</summary>
     public static string WebUrl(string documentId) => AppDocumentUrl + Uri.EscapeDataString(documentId);
 
     public async Task<IReadOnlyList<SigningTemplate>> ListTemplatesAsync(CancellationToken ct)
     {
-        var page = await SendAsync<ListResponse<TemplateItem>>(HttpMethod.Get, $"templates?count={PageSize}", null, ct);
-        return (page.Results ?? []).Select(t => new SigningTemplate(t.Id, t.Name ?? t.Id)).ToList();
+        // PandaDoc returns at most 100 a page and no total, so a page that is not full is the last one.
+        var templates = new List<SigningTemplate>();
+        for (var number = 1; number <= MaxTemplatePages; number++)
+        {
+            var url = $"templates?count={PageSize}" + (number > 1 ? $"&page={number}" : string.Empty);
+            var results = (await SendAsync<ListResponse<TemplateItem>>(HttpMethod.Get, url, null, ct)).Results ?? [];
+            templates.AddRange(results.Select(t => new SigningTemplate(t.Id, t.Name ?? t.Id)));
+            if (results.Count < PageSize) break;
+        }
+        return templates;
     }
 
     public async Task<SigningTemplateDetails> GetTemplateDetailsAsync(string templateId, CancellationToken ct)
@@ -55,7 +67,22 @@ public sealed class PandaDocSigningProvider : IDocumentSigningProvider
         var fillable = (t.Fields ?? []).Where(Fillable).ToList();
         var booleans = Keys(fillable.Where(i => string.Equals(i.Type, "checkbox", StringComparison.OrdinalIgnoreCase)));
         var unlinked = fillable.Where(i => string.IsNullOrWhiteSpace(i.MergeField) && !string.IsNullOrWhiteSpace(i.FieldId)).Select(i => i.FieldId!).Distinct().ToList();
-        return new SigningTemplateDetails(t.Id ?? templateId, t.Name ?? templateId, Names(t.Roles), Names(t.Tokens), Keys(fillable), defaulted, booleans, unlinked);
+        return new SigningTemplateDetails(t.Id ?? templateId, t.Name ?? templateId, Names(t.Roles), Names(t.Tokens), Keys(fillable), defaulted, booleans, unlinked, Describe(t));
+    }
+
+    /// <summary>Every token and field for the template listing. A field is fillable on the same terms as above: a merge field name, and not one the signers complete.</summary>
+    private static List<SigningTemplateField> Describe(TemplateDetailsItem t)
+    {
+        static bool HasValue(JsonElement? value) => value is { } v && (v.ValueKind is JsonValueKind.True or JsonValueKind.Number
+            || v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()));
+        var tokens = (t.Tokens ?? []).Where(i => !string.IsNullOrWhiteSpace(i.Name)).DistinctBy(i => i.Name)
+            .Select(i => new SigningTemplateField(i.Name!, "token", HasDefault: HasValue(i.Value)));
+        var fields = (t.Fields ?? []).Select(i => (Item: i, Key: new[] { i.MergeField, i.FieldId, i.Name }.FirstOrDefault(k => !string.IsNullOrWhiteSpace(k))))
+            .Where(x => x.Key is not null)
+            .Select(x => new SigningTemplateField(x.Key!, (x.Item.Type ?? "field").ToLowerInvariant(), x.Item.AssignedTo?.Name,
+                !string.IsNullOrWhiteSpace(x.Item.MergeField) && x.Item.Type?.ToLowerInvariant() is not ("signature" or "date" or "text"
+                    or "initials" or "stamp" or "collect_file" or "payment_details"), HasValue(x.Item.Value)));
+        return [.. tokens, .. fields];
     }
 
     public async Task<IReadOnlyList<SigningDocument>> ListDocumentsAsync(string? search, CancellationToken ct)
@@ -77,7 +104,7 @@ public sealed class PandaDocSigningProvider : IDocumentSigningProvider
     public async Task ArchiveDocumentAsync(string documentId, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(documentId)) throw new DocumentSigningException("A document id is required.");
-        var settings = await _settings.GetAsync(ct);
+        var settings = await _settings.GetForAsync(Name, ct);
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
             throw new DocumentSigningException("The Document Signing API key has not been set.");
 
@@ -114,7 +141,7 @@ public sealed class PandaDocSigningProvider : IDocumentSigningProvider
 
     private async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken ct)
     {
-        var settings = await _settings.GetAsync(ct);
+        var settings = await _settings.GetForAsync(Name, ct);
         if (string.IsNullOrWhiteSpace(settings.ApiKey))
             throw new DocumentSigningException("The Document Signing API key has not been set.");
 
@@ -180,7 +207,9 @@ public sealed class PandaDocSigningProvider : IDocumentSigningProvider
     private sealed record TemplateItem(string Id, string? Name);
     private sealed record NamedItem(string? Name, JsonElement? Value = null, string? Type = null,
         [property: System.Text.Json.Serialization.JsonPropertyName("field_id")] string? FieldId = null,
-        [property: System.Text.Json.Serialization.JsonPropertyName("merge_field")] string? MergeField = null);
+        [property: System.Text.Json.Serialization.JsonPropertyName("merge_field")] string? MergeField = null,
+        [property: JsonPropertyName("assigned_to")] AssignedToItem? AssignedTo = null);
+    private sealed record AssignedToItem(string? Name);
     private sealed record TemplateDetailsItem(string? Id, string? Name, List<NamedItem>? Roles, List<NamedItem>? Tokens, List<NamedItem>? Fields);
     private sealed record DocumentItem(string Id, string? Name, string? Status);
     private sealed record ErrorBody(string? Detail, ErrorInfo? Info);

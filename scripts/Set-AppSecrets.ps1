@@ -24,6 +24,9 @@
     MailboxImport--Username, MailboxImport--Password
                                                       IMAP mailbox import (Username and Password not needed with OAuth)
     DocumentSigning--ApiKey                           PandaDoc API key (the templates and recipient role are on the Settings page)
+    DocuSign--Environment, DocuSign--IntegrationKey, DocuSign--UserId, DocuSign--AccountId, DocuSign--PrivateKey
+                                                      DocuSign app that signs in with JWT Grant (AccountId is optional; for
+                                                      PrivateKey type the path of the .pem file)
     LodgingApi--Key                                   Key DIMS sends to read hotels by DR (32 or more characters; the same in both apps)
     Sql--AdminUsername, Sql--AdminPassword            SQL Server admin login and password. The Test and deploy workflow
                                                       reads them from here (the API does not), so the next deploy applies
@@ -72,6 +75,11 @@ $Secrets = @(
   [pscustomobject]@{ Name = 'MailboxImport--Username';    Label = 'IMAP username (Password sign-in only)';           Kind = 'Text' }
   [pscustomobject]@{ Name = 'MailboxImport--Password';    Label = 'IMAP password (Password sign-in only)';           Kind = 'Text' }
   [pscustomobject]@{ Name = 'DocumentSigning--ApiKey';    Label = 'PandaDoc API key';                                Kind = 'Text' }
+  [pscustomobject]@{ Name = 'DocuSign--Environment';      Label = 'DocuSign environment: Demo or Production';        Kind = 'DocuSignEnvironment' }
+  [pscustomobject]@{ Name = 'DocuSign--IntegrationKey';   Label = 'DocuSign integration key (client ID)';            Kind = 'Guid' }
+  [pscustomobject]@{ Name = 'DocuSign--UserId';           Label = 'DocuSign user ID the app acts as (GUID)';         Kind = 'Guid' }
+  [pscustomobject]@{ Name = 'DocuSign--AccountId';        Label = 'DocuSign API account ID (optional, GUID)';        Kind = 'Guid' }
+  [pscustomobject]@{ Name = 'DocuSign--PrivateKey';       Label = 'Path of the DocuSign RSA private key file (.pem)'; Kind = 'PemFile' }
   [pscustomobject]@{ Name = 'LodgingApi--Key';            Label = 'Key DIMS sends to read hotels (32+ characters)';   Kind = 'ApiKey' }
   [pscustomobject]@{ Name = 'Sql--AdminUsername';        Label = 'SQL Server admin login';                   Kind = 'Text' }
   [pscustomobject]@{ Name = 'Sql--AdminPassword';        Label = 'SQL Server admin password';                Kind = 'SqlPassword' }
@@ -201,6 +209,15 @@ foreach ($secret in $Secrets) {
   if ($secret.Kind -eq 'Int' -and $typed -notmatch '^\d+$') { throw "$($secret.Name) must be a whole number. Nothing was changed for it." }
   if ($secret.Kind -eq 'Bool' -and $typed -notmatch '^(true|false)$') { throw "$($secret.Name) must be true or false. Nothing was changed for it." }
   if ($secret.Kind -eq 'AuthMethod' -and $typed -notmatch '^(OAuth|Password)$') { throw "$($secret.Name) must be OAuth or Password. Nothing was changed for it." }
+  if ($secret.Kind -eq 'DocuSignEnvironment' -and $typed -notmatch '^(Demo|Production)$') { throw "$($secret.Name) must be Demo or Production. Nothing was changed for it." }
+  if ($secret.Kind -eq 'Guid' -and -not [guid]::TryParse($typed, [ref][guid]::Empty)) { throw "$($secret.Name) must be a GUID. Nothing was changed for it." }
+  if ($secret.Kind -eq 'PemFile') {
+    # The typed text is a file path; the key inside it is what is stored. The file is only read.
+    $path = $typed.Trim().Trim('"')
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "$($secret.Name): no file at the path you typed. Nothing was changed for it." }
+    $typed = (Get-Content -LiteralPath $path -Raw).Trim()
+    if ($typed -notmatch '^-----BEGIN (RSA )?PRIVATE KEY-----') { throw "$($secret.Name): that file is not an RSA private key in PEM format. Nothing was changed for it." }
+  }
   if ($secret.Kind -eq 'ApiKey' -and $typed.Length -lt 32) { throw "$($secret.Name) must be at least 32 characters. Nothing was changed for it." }
   if ($secret.Kind -eq 'SqlPassword' -and -not (Test-SqlPassword $typed)) {
     throw "$($secret.Name) must be 16-128 characters from A-Z a-z 0-9 ! @ # % ^ * _ + = . - . Nothing was changed for it."
