@@ -47,7 +47,7 @@ describe('LoginPage', () => {
     await user.type(await screen.findByRole('textbox', { name: /Six-digit code/ }), '123456')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456' })
+    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456', rememberMe: false })
     expect(onSessionStarted).toHaveBeenCalledWith('lo_session', false)
   })
 
@@ -64,6 +64,8 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Remember me on this computer' }))
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
+    // The API sets how long the session lasts, so it has to be told too.
+    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456', rememberMe: true })
     expect(onSessionStarted).toHaveBeenCalledWith('lo_session', true)
   })
 
