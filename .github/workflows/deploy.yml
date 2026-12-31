@@ -393,7 +393,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Set image tag
         id: image
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:api-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/api:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
       - name: Build and publish API image
         uses: docker/build-push-action@v7
         with:
