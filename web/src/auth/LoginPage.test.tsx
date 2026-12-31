@@ -23,6 +23,7 @@ const renderLogin = (props: Partial<Parameters<typeof LoginPage>[0]> = {}) => {
 afterEach(() => {
   cleanup()
   mocks.post.mockReset()
+  localStorage.clear()
 })
 
 describe('LoginPage', () => {
@@ -47,26 +48,49 @@ describe('LoginPage', () => {
     await user.type(await screen.findByRole('textbox', { name: /Six-digit code/ }), '123456')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456', rememberMe: false })
-    expect(onSessionStarted).toHaveBeenCalledWith('lo_session', false)
+    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456' })
+    expect(onSessionStarted).toHaveBeenCalledWith('lo_session')
+    expect(localStorage.getItem('lodgingops.rememberedEmail')).toBeNull()
   })
 
-  it('passes Remember me through when it is ticked', async () => {
+  it('remembers the email address, and nothing else, when asked to', async () => {
     const user = userEvent.setup()
     mocks.post
       .mockResolvedValueOnce({ status: 202, data: {} })
       .mockResolvedValueOnce({ status: 200, data: { token: 'lo_session' } })
     const { onSessionStarted } = renderLogin()
 
-    await user.type(screen.getByRole('textbox', { name: /Email address/ }), 'viewer@example.org')
+    await user.type(screen.getByRole('textbox', { name: /Email address/ }), ' viewer@example.org ')
+    await user.click(screen.getByRole('checkbox', { name: 'Remember my email address on this computer' }))
     await user.click(screen.getByRole('button', { name: 'Email me a code' }))
     await user.type(await screen.findByRole('textbox', { name: /Six-digit code/ }), '123456')
-    await user.click(screen.getByRole('checkbox', { name: 'Remember me on this computer' }))
+    // Not before the code is accepted, so a mistyped address is never remembered.
+    expect(localStorage.getItem('lodgingops.rememberedEmail')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    // The API sets how long the session lasts, so it has to be told too.
-    expect(mocks.post).toHaveBeenLastCalledWith('/auth/email/sign-in', { email: 'viewer@example.org', code: '123456', rememberMe: true })
-    expect(onSessionStarted).toHaveBeenCalledWith('lo_session', true)
+    expect(onSessionStarted).toHaveBeenCalledWith('lo_session')
+    expect({ ...localStorage }).toEqual({ 'lodgingops.rememberedEmail': 'viewer@example.org' })
+  })
+
+  it('fills in the remembered address, still asks for a code, and forgets it when unticked', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('lodgingops.rememberedEmail', 'viewer@example.org')
+    mocks.post
+      .mockResolvedValueOnce({ status: 202, data: {} })
+      .mockResolvedValueOnce({ status: 200, data: { token: 'lo_session' } })
+    renderLogin()
+
+    const remember = screen.getByRole('checkbox', { name: 'Remember my email address on this computer' })
+    expect(screen.getByRole('textbox', { name: /Email address/ })).toHaveValue('viewer@example.org')
+    expect(remember).toBeChecked()
+    expect(mocks.post).not.toHaveBeenCalled()
+
+    await user.click(remember)
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }))
+    await user.type(await screen.findByRole('textbox', { name: /Six-digit code/ }), '123456')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(localStorage.getItem('lodgingops.rememberedEmail')).toBeNull()
   })
 
   it('shows the API message when the code is wrong', async () => {

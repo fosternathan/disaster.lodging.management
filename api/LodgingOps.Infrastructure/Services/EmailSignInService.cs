@@ -35,8 +35,6 @@ public sealed class EmailSignInService(
     public static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
     public const int MaxCodesPerHour = 5;
     public const int DefaultSessionHours = 8;
-    public const int DefaultRememberedSessionDays = 30;
-    public const int MaxRememberedSessionDays = 365;
 
     public const string SignInSubject = "Your Disaster Lodging Management System sign-in code";
 
@@ -145,11 +143,9 @@ public sealed class EmailSignInService(
 
     /// <summary>
     /// Checks a code and, when it is right, consumes it and starts a session. Returns null for a wrong, expired, used or
-    /// over-tried code, and for an inactive user. Each outcome is written to the security log. With <paramref name="rememberMe"/>
-    /// the session gets the longer remembered lifetime.
+    /// over-tried code, and for an inactive user. Each outcome is written to the security log.
     /// </summary>
-    public async Task<SignInResult?> SignInWithCodeAsync(string email, string code, string? ipAddress = null, CancellationToken ct = default,
-        bool rememberMe = false)
+    public async Task<SignInResult?> SignInWithCodeAsync(string email, string code, string? ipAddress = null, CancellationToken ct = default)
     {
         var normalized = NormalizeEmail(email);
         var submitted = code?.Trim();
@@ -166,7 +162,7 @@ public sealed class EmailSignInService(
         await gate.WaitAsync(ct);
         try
         {
-            return await CheckCodeAsync(normalized, submitted, ipAddress, rememberMe, ct);
+            return await CheckCodeAsync(normalized, submitted, ipAddress, ct);
         }
         finally
         {
@@ -177,8 +173,7 @@ public sealed class EmailSignInService(
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> AttemptGates = new();
 
-    private async Task<SignInResult?> CheckCodeAsync(string normalized, string submitted, string? ipAddress, bool rememberMe,
-        CancellationToken ct)
+    private async Task<SignInResult?> CheckCodeAsync(string normalized, string submitted, string? ipAddress, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         var pending = await db.EmailSignInCodes
@@ -212,19 +207,19 @@ public sealed class EmailSignInService(
             return null;
         }
 
-        var result = await StartSessionAsync(user, ct, rememberMe);
+        var result = await StartSessionAsync(user, ct);
         await securityLog.RecordAsync(SecurityEvents.SignInSucceeded, SecurityEvents.OutcomeSuccess, normalized, normalized,
-            rememberMe ? $"Session started as {user.Role} (remembered)" : $"Session started as {user.Role}", ipAddress, ct);
+            $"Session started as {user.Role}", ipAddress, ct);
         return result;
     }
 
     /// <summary>Starts a session for a user (the emailed-code sign-in, and the Test-environment sign-in helper).</summary>
-    public async Task<SignInResult> StartSessionAsync(AppUser user, CancellationToken ct = default, bool rememberMe = false)
+    public async Task<SignInResult> StartSessionAsync(AppUser user, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var random = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var token = TokenPrefix + random;
-        var expires = rememberMe ? now.AddDays(RememberedSessionDays()) : now.AddHours(SessionHours());
+        var expires = now.AddHours(SessionHours());
         db.UserSessions.Add(new UserSession
         {
             AppUserId = user.Id,
@@ -273,12 +268,6 @@ public sealed class EmailSignInService(
     /// <summary>How long a session lasts, from Auth:SessionHours (default 8).</summary>
     public int SessionHours() =>
         int.TryParse(configuration["Auth:SessionHours"], out var hours) ? Math.Max(1, hours) : DefaultSessionHours;
-
-    /// <summary>How long a "Remember me" session lasts, from Auth:RememberedSessionDays (default 30, at most 365).</summary>
-    public int RememberedSessionDays() =>
-        int.TryParse(configuration["Auth:RememberedSessionDays"], out var days)
-            ? Math.Clamp(days, 1, MaxRememberedSessionDays)
-            : DefaultRememberedSessionDays;
 
     private static string HashCode(byte[] salt, string code) =>
         Convert.ToBase64String(HMACSHA256.HashData(salt, Encoding.UTF8.GetBytes(code)));

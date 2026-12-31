@@ -17,8 +17,7 @@ namespace LodgingOps.Api.Controllers;
 public class AuthController(EmailSignInService signIn) : ControllerBase
 {
     public record RequestCodeDto(string? Email);
-    /// <summary><c>RememberMe</c> asks for the longer remembered session; left out, the session has the normal length.</summary>
-    public record SignInWithCodeDto(string? Email, string? Code, bool RememberMe = false);
+    public record SignInWithCodeDto(string? Email, string? Code);
 
     /// <summary>The signed-in session. The token is shown only here; the browser keeps it and sends it as a Bearer token.</summary>
     public record SessionDto(string Token, DateTime ExpiresAtUtc, string DisplayName, string Email, string Role);
@@ -40,7 +39,7 @@ public class AuthController(EmailSignInService signIn) : ControllerBase
     [EnableRateLimiting(RateLimiting.Heavy)]
     public async Task<ActionResult<SessionDto>> SignInWithCode(SignInWithCodeDto dto, CancellationToken ct)
     {
-        var result = await signIn.SignInWithCodeAsync(dto.Email ?? string.Empty, dto.Code ?? string.Empty, ClientIp(), ct, dto.RememberMe);
+        var result = await signIn.SignInWithCodeAsync(dto.Email ?? string.Empty, dto.Code ?? string.Empty, ClientIp(), ct);
         if (result is null) return BadRequest("The code is incorrect or has expired. Request a new code and try again.");
         return ToSession(result);
     }
