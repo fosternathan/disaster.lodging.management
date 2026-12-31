@@ -26,9 +26,16 @@ Each request is also covered by the API's rate limit for sign-in and emailed req
 
 ## Sessions
 
-A successful sign-in starts a **session**. The browser keeps its token in session storage, so it is forgotten when the tab is
-closed, and sends it with every request. Sessions last **8 hours** (`Auth:SessionHours` to change it) and end early when the user
-signs out. The API stores only a hash of each token. Role and active status are read on every request, so a change on the Users
+A successful email sign-in starts a **session**, and the browser sends its token with every request. **Remember me on this
+computer**, next to the code, decides how long it lasts:
+
+| Remember me | Closing the browser | Session length |
+|---|---|---|
+| Not ticked | Signs the person out (the token is kept for that tab only) | **8 hours** (`Auth:SessionHours` to change it) |
+| Ticked | Keeps them signed in | **30 days** from signing in (`Auth:RememberedSessionDays` to change it, 1 to 365) |
+
+Leave it unticked on a shared computer: anyone using the same browser profile stays signed in as that person. Either kind of
+session ends early when the user signs out. The API stores only a hash of each token. Role and active status are read on every request, so a change on the Users
 page applies at the person's next request, and a deactivated person's existing session stops working at once.
 
 When a session is rejected, the app returns to the sign-in page with *Your session has ended. Sign in again.*
@@ -88,7 +95,8 @@ Resetting to test data does not remove any users, and never changes the role of 
 | Microsoft sign-in | GitHub environment variable `ENTRA_SIGNIN_ENABLED` (`true` turns it on) and the Entra app registrations | See [Deployment](../deployment.md#entra-app-registrations-terraform) |
 | Sign-in email (SMTP) | Key Vault (`Email:SmtpHost`, `Email:SmtpPort`, `Email:SmtpUsername`, `Email:SmtpPassword`), or user secrets locally | The same SMTP settings used for all outbound email; see [Setup](../setup.md) |
 | Sender address | Settings page, **Email From** | The `From:` of sign-in codes and invitations |
-| Session length | `Auth:SessionHours` (default 8) | How long a sign-in lasts |
+| Session length | `Auth:SessionHours` (default 8) | How long an email sign-in lasts |
+| Remembered session length | `Auth:RememberedSessionDays` (default 30, 1 to 365) | How long an email sign-in lasts with **Remember me** ticked |
 
 **Local development without an email server.** If no SMTP host is configured in the Development environment, the sign-in code is
 written to the API console (as a warning, labelled *Development sign-in code*) so you can finish signing in. Nothing is emailed.
