@@ -10,6 +10,9 @@ is managed by administrators on the **Users** page. For the roles themselves see
   environment. In that case email sign-in is the only way in.
 - **Sign in with email** takes an email address. The app emails a six-digit code to it; the person types the code to finish
   signing in. The code expires after **10 minutes**, can be used **once**, and is refused after **5** wrong tries.
+- **Remember my email address on this computer** fills in the address the next time the page opens in that browser. It is saved
+  when the person signs in with the box ticked, and forgotten when they sign in with it unticked. It never keeps anyone signed
+  in: a new code is still needed whenever the session has ended.
 - The page gives the same answer for every address (a code is only emailed to someone who has been given access), so it cannot be
   used to find out who has access.
 
@@ -26,16 +29,9 @@ Each request is also covered by the API's rate limit for sign-in and emailed req
 
 ## Sessions
 
-A successful email sign-in starts a **session**, and the browser sends its token with every request. **Remember me on this
-computer**, next to the code, decides how long it lasts:
-
-| Remember me | Closing the browser | Session length |
-|---|---|---|
-| Not ticked | Signs the person out (the token is kept for that tab only) | **8 hours** (`Auth:SessionHours` to change it) |
-| Ticked | Keeps them signed in | **30 days** from signing in (`Auth:RememberedSessionDays` to change it, 1 to 365) |
-
-Leave it unticked on a shared computer: anyone using the same browser profile stays signed in as that person. Either kind of
-session ends early when the user signs out. The API stores only a hash of each token. Role and active status are read on every request, so a change on the Users
+A successful email sign-in starts a **session**. The browser keeps its token in session storage, so it is forgotten when the tab
+is closed, and sends it with every request. Sessions last **8 hours** (`Auth:SessionHours` to change it) and end early when the
+user signs out. The API stores only a hash of each token. Role and active status are read on every request, so a change on the Users
 page applies at the person's next request, and a deactivated person's existing session stops working at once.
 
 When a session is rejected, the app returns to the sign-in page with *Your session has ended. Sign in again.*
@@ -96,7 +92,6 @@ Resetting to test data does not remove any users, and never changes the role of 
 | Sign-in email (SMTP) | Key Vault (`Email:SmtpHost`, `Email:SmtpPort`, `Email:SmtpUsername`, `Email:SmtpPassword`), or user secrets locally | The same SMTP settings used for all outbound email; see [Setup](../setup.md) |
 | Sender address | Settings page, **Email From** | The `From:` of sign-in codes and invitations |
 | Session length | `Auth:SessionHours` (default 8) | How long an email sign-in lasts |
-| Remembered session length | `Auth:RememberedSessionDays` (default 30, 1 to 365) | How long an email sign-in lasts with **Remember me** ticked |
 
 **Local development without an email server.** If no SMTP host is configured in the Development environment, the sign-in code is
 written to the API console (as a warning, labelled *Development sign-in code*) so you can finish signing in. Nothing is emailed.

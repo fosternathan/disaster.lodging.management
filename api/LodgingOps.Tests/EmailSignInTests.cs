@@ -30,8 +30,8 @@ internal sealed class CapturingEmailSender : IEmailSender
 
 public class EmailSignInTests
 {
-    private static EmailSignInService Service(LodgingOps.Infrastructure.Persistence.ApplicationDbContext db, CapturingEmailSender sender, string? rememberedDays = null) =>
-        new(db, sender, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Email:FromAddress"] = "noreply@example.org", ["Auth:RememberedSessionDays"] = rememberedDays }).Build(), new BootstrapTestEnv("Test"), NullLogger<EmailSignInService>.Instance, new SecurityEventLog(db));
+    private static EmailSignInService Service(LodgingOps.Infrastructure.Persistence.ApplicationDbContext db, CapturingEmailSender sender) =>
+        new(db, sender, new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Email:FromAddress"] = "noreply@example.org" }).Build(), new BootstrapTestEnv("Test"), NullLogger<EmailSignInService>.Instance, new SecurityEventLog(db));
 
     private sealed class BootstrapTestEnv(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
     {
@@ -156,27 +156,6 @@ public class EmailSignInTests
         await service.RequestCodeAsync("sam@example.org");
 
         Assert.Null(await service.SignInWithCodeAsync("sam@example.org", code));
-    }
-
-    [Theory]
-    [InlineData(false, null, 8)]
-    [InlineData(true, null, 30 * 24)]
-    [InlineData(true, "7", 7 * 24)]
-    [InlineData(true, "0", 24)]
-    [InlineData(true, "99999", 365 * 24)]
-    [InlineData(true, "soon", 30 * 24)]
-    public async Task Remember_me_gives_the_longer_session(bool rememberMe, string? configuredDays, int expectedHours)
-    {
-        using var db = await DbWithUser();
-        var sender = new CapturingEmailSender();
-        var service = Service(db, sender, configuredDays);
-        await service.RequestCodeAsync("sam@example.org");
-
-        var result = await service.SignInWithCodeAsync("sam@example.org", sender.LastCode(), rememberMe: rememberMe);
-
-        var stored = db.UserSessions.Single();
-        Assert.Equal(TimeSpan.FromHours(expectedHours), stored.ExpiresAtUtc - stored.CreatedAtUtc);
-        Assert.Equal(stored.ExpiresAtUtc, result!.ExpiresAtUtc);
     }
 
     [Fact]

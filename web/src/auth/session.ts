@@ -1,7 +1,6 @@
 /**
- * Where the emailed-code sign-in keeps its session token. By default it is per browser tab (sessionStorage) and is forgotten when
- * the tab closes. With "Remember me" it is kept in localStorage, so it survives closing the browser. The server ends a session
- * after its lifetime (by default 8 hours, or 30 days with "Remember me") or on sign-out, whichever comes first.
+ * Where the emailed-code sign-in keeps its session token: per browser tab (sessionStorage), so it is forgotten when the tab
+ * closes. The server ends a session after its lifetime (8 hours) or on sign-out, whichever comes first.
  */
 const SESSION_KEY = 'lodgingops.session';
 
@@ -9,12 +8,13 @@ const SESSION_KEY = 'lodgingops.session';
 export const SESSION_EXPIRED_EVENT = 'lodgingops:session-expired';
 
 export function getSessionToken(): string | null {
-  return sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY);
+  // An earlier version could keep the token in localStorage ("Remember me"); drop one left behind instead of using it.
+  localStorage.removeItem(SESSION_KEY);
+  return sessionStorage.getItem(SESSION_KEY);
 }
 
-export function setSessionToken(token: string, rememberMe = false): void {
-  clearSessionToken();
-  (rememberMe ? localStorage : sessionStorage).setItem(SESSION_KEY, token);
+export function setSessionToken(token: string): void {
+  sessionStorage.setItem(SESSION_KEY, token);
 }
 
 export function clearSessionToken(): void {

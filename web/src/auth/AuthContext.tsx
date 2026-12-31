@@ -151,8 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
       <LoginPage
         message={state.status === 'signedOut' ? state.message : undefined}
-        onSessionStarted={async (token, rememberMe) => {
-          setSessionToken(token, rememberMe);
+        onSessionStarted={async (token) => {
+          setSessionToken(token);
           queryClient.clear();
           setState(await loadMe('session'));
         }}

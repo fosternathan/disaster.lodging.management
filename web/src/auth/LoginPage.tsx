@@ -3,12 +3,13 @@ import { Button, Checkbox, Divider, Field, Input, MessageBar, MessageBarBody, Te
 import { apiClient } from '../api/client';
 import { getErrorMessage } from '../api/errors';
 import { entraEnabled } from './msal';
+import { getRememberedEmail, setRememberedEmail } from './rememberedEmail';
 
 interface LoginPageProps {
   /** Why the user is here (for example, their session ended). */
   message?: string;
-  /** Called with the session token once the emailed code is accepted. `rememberMe` keeps it across browser restarts; the API was already asked for the longer session. */
-  onSessionStarted: (token: string, rememberMe: boolean) => void | Promise<void>;
+  /** Called with the session token once the emailed code is accepted. */
+  onSessionStarted: (token: string) => void | Promise<void>;
   onMicrosoftSignIn: () => void | Promise<void>;
 }
 
@@ -16,12 +17,12 @@ const CODE_SENT = 'If that address can sign in to the Disaster Lodging Managemen
 
 /** Two ways in: Microsoft (Entra ID), and a six-digit code emailed to an address that has been given access. */
 export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: LoginPageProps) {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(getRememberedEmail);
   const [codeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberEmail, setRememberEmail] = useState(() => !!email);
 
   const requestCode = async () => {
     setBusy(true);
@@ -43,9 +44,9 @@ export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: Logi
       const { data } = await apiClient.post<{ token: string }>('/auth/email/sign-in', {
         email: email.trim(),
         code: code.trim(),
-        rememberMe,
       });
-      await onSessionStarted(data.token, rememberMe);
+      setRememberedEmail(rememberEmail ? email.trim() : null);
+      await onSessionStarted(data.token);
     } catch (e) {
       setError(getErrorMessage(e, 'The code is incorrect or has expired. Request a new code and try again.'));
     } finally {
@@ -94,6 +95,11 @@ export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: Logi
             }}
           />
         </Field>
+        <Checkbox
+          label="Remember my email address on this computer"
+          checked={rememberEmail}
+          onChange={(_, d) => setRememberEmail(!!d.checked)}
+        />
 
         {!codeSent ? (
           <Button appearance="secondary" disabled={!email.trim() || busy} onClick={() => void requestCode()}>
@@ -113,11 +119,6 @@ export function LoginPage({ message, onSessionStarted, onMicrosoftSignIn }: Logi
                 }}
               />
             </Field>
-            <Checkbox
-              label="Remember me on this computer"
-              checked={rememberMe}
-              onChange={(_, d) => setRememberMe(!!d.checked)}
-            />
             <Button appearance="primary" disabled={code.length !== 6 || busy} onClick={() => void signIn()}>
               Sign in
             </Button>
