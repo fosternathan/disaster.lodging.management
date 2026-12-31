@@ -16,13 +16,17 @@ public static class Policies
     /// <summary>Admin only: administration screens and sensitive actions.</summary>
     public const string Admin = "Admin";
 
-    /// <summary>Adds both policies and the handler that decides them.</summary>
+    /// <summary>Another application's server, signed in with the shared key. No user role passes it.</summary>
+    public const string Integration = "Integration";
+
+    /// <summary>Adds the policies and the handler that decides them.</summary>
     public static AuthorizationBuilder AddLodgingOpsPolicies(this AuthorizationBuilder authorization)
     {
         authorization.Services.AddScoped<IAuthorizationHandler, RoleAuthorizationHandler>();
         return authorization
             .AddPolicy(CanEdit, Build(new CanEditRequirement()))
-            .AddPolicy(Admin, Build(new AdminRequirement()));
+            .AddPolicy(Admin, Build(new AdminRequirement()))
+            .AddPolicy(Integration, new AuthorizationPolicyBuilder(IntegrationKeyAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build());
     }
 
     // The same rules as the fallback policy (a signed-in user who has a role), plus the requirement.
