@@ -88,11 +88,11 @@ Add required reviewers to the `production` environment (**Settings → Environme
 | `frontend` | PRs, `main`, manual | `npm ci`, `npm run lint`, `npm test --coverage` (JUnit results; fails below the coverage floors in `web/vitest.config.ts`), `npm run build` |
 | `e2e` | PRs, `main`, manual | Playwright browser tests against a real stack (SQL Server service container + API in `Test` env + built frontend) |
 | `iac` | PRs, `main`, manual | Compiles the Bicep template and validates the Entra Terraform (`fmt`, `validate`) |
-| `publish-api` | `main`, manual | Builds and pushes the API image to GHCR (needs `iac`) |
+| `publish-api` | `main`, manual | Builds and pushes the API image to GHCR as `<owner>/<repository>/api`, a package the first run creates (needs `iac`) |
 | `deploy` | `main`, manual | Needs all of the above (incl. `e2e`); provisions Azure and deploys the frontend |
 
 - **Pull requests** run only the four check jobs; nothing is deployed.
-- **Pushes to `main`** deploy to the `test` environment.
+- **Pushes to `main`** deploy to the `test` environment, after approval if it has a required reviewer (it does in this repository).
 - **Manual run** (*Actions → Test and deploy → Run workflow*) deploys `test` or `production`, from `main` only.
 - **Only the repository owner can deploy.** The publish and deploy jobs are skipped when anyone else starts or re-runs the workflow.
 - **Test results** — the backend and frontend jobs write a totals table and the list of failed tests to the job summary,
@@ -137,7 +137,7 @@ These settings are on GitHub, not in the code, so a fork does not inherit them.
 | Ruleset *main: changes only through a pull request* | Nobody, including the owner, can push to, force-push or delete `main` directly. No approval count, because GitHub does not let people approve their own pull requests. The eight test, infrastructure and security checks must pass; if a job in `deploy.yml` or `security.yml` is renamed or removed, update this ruleset or pull requests will wait for the old name forever |
 | Ruleset *main: only the owner can merge* | Only repository administrators can update `main`. In a personal repository that is the owner alone |
 | `test` and `production` environments | Deploy from `main` only |
-| `production` environment | Also waits for the owner's approval |
+| `test` and `production` environments | Wait for the owner's approval before each deploy, including after a merge to `main` |
 
 ## Entra app registrations (Terraform)
 
