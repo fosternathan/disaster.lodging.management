@@ -249,8 +249,6 @@ To rotate, set a new value and redeploy the app, then the reports.
 
 ### Application credentials
 
-The PandaDoc and DocuSign credentials can be entered on the app's Settings page instead; a value there is used before the vault's.
-
 The API's credentials are also kept in the vault: `Email--SmtpUsername`, `Email--SmtpPassword`, `MailboxImport--Username`,
 `MailboxImport--Password`, `DocumentSigning--ApiKey` (PandaDoc), `DocuSign--Environment`, `DocuSign--IntegrationKey`, `DocuSign--UserId`, `DocuSign--AccountId` and `DocuSign--PrivateKey` (see [DocuSign](../docs/setup.md#docusign)), `LodgingApi--Key` (lets DIMS read hotels by DR, see [Integrations](../docs/features/integrations.md)), and the SQL admin login and password (`Sql--AdminUsername`,
 `Sql--AdminPassword`). [`scripts/Set-AppSecrets.ps1`](../scripts/Set-AppSecrets.ps1) works on one environment at a time (`-Environment test`
@@ -258,6 +256,7 @@ or `production`):
 
 - It stops if the environment has no Key Vault yet (the environment has not been deployed).
 - It creates any missing secret with the placeholder `CHANGE-ME`, then prompts for each value. Press Enter to leave the placeholder.
+  A secret still holding it (`changeMe` and `ChangeMe` count too) is treated as not set up.
 - A secret that already holds a real value asks whether to keep it (the default) or replace it, so a rotated value is not reset.
 - It offers to restart the API so it loads the new values. The SQL admin password is generated if you press Enter on a placeholder,
   and is shown once so it can go into the GitHub secret `SQL_ADMIN_PASSWORD`.

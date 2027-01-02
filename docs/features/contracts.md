@@ -115,7 +115,7 @@ sending it is done in the signing tool, so the contract stays *Draft*.
 
 Admins set up any number of templates for each tool under *Signing Provider* on the [Settings](settings.md) page. Each has:
 
-- **Template**: picked from a drop-down of the templates in the tool's account. The sign-in details must be saved first.
+- **Template**: picked from a drop-down of the templates in the tool's account. The tool's credentials must be in Key Vault first.
 - **Used for**: New contract, Modification, Extension, Cancellation, or Any amendment without its own template.
 - **Description**: optional; shown in the list and when generating.
 - **Field mapping**: the template's own fields and variables, each with a drop-down of system fields grouped by Contract, Contract Hotel,
@@ -177,10 +177,9 @@ from the tool that holds it and saves the status on the contract (`SigningStatus
 
 The response is `{ checked, skipped, failed }`. The status is also on `GET /api/contracts` as `signingStatus`.
 
-Each tool's sign-in details are entered under *Signing Provider* on the Settings page: the PandaDoc API key, or DocuSign's environment,
-integration key, user ID, account ID and private key (see [DocuSign](../setup.md#docusign)). The API key and private key are stored encrypted and are never
-shown again. A detail left blank there is read from configuration instead: Key Vault in Azure (`DocumentSigning--ApiKey`, `DocuSign--*`, set with
-[`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1)), user-secrets locally. Changes take effect at once. Each tool also has a **Hotel Recipient Role**, the template role the
+The credentials are kept in Key Vault (`DocumentSigning--ApiKey` for PandaDoc, `DocuSign--*` for [DocuSign](../setup.md#docusign)), set with [`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1)
+or in the Azure portal; they are never on the Settings page. The API reads them when it starts, so restart it after changing one. Locally they
+come from user-secrets. Each tool also has a **Hotel Recipient Role** under *Signing Provider* on the Settings page: the template role the
 hotel contact is given. It must match the role name on every template and is `Hotel` when blank.
 
 ### API

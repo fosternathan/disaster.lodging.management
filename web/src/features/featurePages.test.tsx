@@ -83,13 +83,10 @@ const SETTINGS = [
   { id: 8, key: 'MailboxImportPollMinutes', value: '', description: 'Minutes', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 20, key: 'DocumentSigningProvider', value: 'PandaDoc', description: 'Provider', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 16, key: 'DocumentSigningRecipientRole', value: 'Front desk', description: 'Role', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
-  { id: 15, key: 'PandaDocApiKey', value: '********', isSecret: true, description: 'Key', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
-  ...['DocuSignEnvironment', 'DocuSignIntegrationKey', 'DocuSignUserId', 'DocuSignAccountId', 'DocuSignPrivateKey', 'DocuSignRecipientRole'].map((key, i) => (
-    { id: 21 + i, key, value: '', isSecret: key === 'DocuSignPrivateKey', description: null, modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' }
-  )),
+  { id: 26, key: 'DocuSignRecipientRole', value: '', description: null, modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
 ]
-const PANDADOC_KEYS = ['PandaDocApiKey', 'DocumentSigningRecipientRole']
-const DOCUSIGN_KEYS = ['DocuSignEnvironment', 'DocuSignIntegrationKey', 'DocuSignUserId', 'DocuSignAccountId', 'DocuSignPrivateKey', 'DocuSignRecipientRole']
+const PANDADOC_KEYS = ['DocumentSigningRecipientRole']
+const DOCUSIGN_KEYS = ['DocuSignRecipientRole']
 const LOGS = [
   { id: 1, entityName: 'Hotel', entityId: 5, fieldName: 'Name', oldValue: 'Old', newValue: 'New', changeType: 'Modified', changedBy: 'jane', changedAtUtc: '2026-11-08T10:00:00Z' },
 ]
@@ -1025,7 +1022,7 @@ describe('Settings screen', () => {
     mocks.data.appSettings = SETTINGS.map((s) => (s.key === 'DocumentSigningProvider' ? { ...s, value: '' } : s))
     const { editor } = await openSigning()
 
-    expect(editor.getByLabelText('PandaDocApiKey')).toBeInTheDocument()
+    expect(editor.getByLabelText('DocumentSigningRecipientRole')).toBeInTheDocument()
   })
 
   it('saves the chosen tool\'s changed settings first and the switch last, leaving out edits to the other tool', async () => {
@@ -1033,30 +1030,10 @@ describe('Settings screen', () => {
 
     await user.type(editor.getByLabelText('DocumentSigningRecipientRole'), ' edited')
     await choose('DocuSign')
-    await user.type(editor.getByLabelText('DocuSignUserId'), 'u-1')
+    await user.type(editor.getByLabelText('DocuSignRecipientRole'), 'Vendor')
     await user.click(editor.getByRole('button', { name: 'Save' }))
 
-    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenCalledWith([{ id: 23, value: 'u-1' }, { id: 20, value: 'DocuSign' }], expect.anything())
-  })
-
-  it('never shows the saved API key, and replaces or removes it only when asked', async () => {
-    const { user, editor } = await openSigning()
-    const key = editor.getByLabelText('PandaDocApiKey')
-    expect(key).toHaveValue('')
-    expect(key).toHaveAttribute('type', 'password')
-    expect(key).toHaveAttribute('placeholder', expect.stringContaining('Saved'))
-
-    await user.type(key, 'x')
-    await user.clear(key)
-    expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled() // blank keeps the saved one
-
-    await user.type(key, 'new-key')
-    await user.click(editor.getByRole('button', { name: 'Save' }))
-    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenLastCalledWith([{ id: 15, value: 'new-key' }], expect.anything())
-
-    await user.click(editor.getByRole('button', { name: 'Remove the saved PandaDocApiKey' }))
-    await user.click(editor.getByRole('button', { name: 'Save' }))
-    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenLastCalledWith([{ id: 15, value: '' }], expect.anything())
+    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenCalledWith([{ id: 26, value: 'Vendor' }, { id: 20, value: 'DocuSign' }], expect.anything())
   })
 
   it('has nothing to save until something changes, and closes without saving', async () => {

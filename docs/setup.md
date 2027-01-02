@@ -104,7 +104,7 @@ dotnet user-secrets set "MailboxImport:Password" "<password>" --project api/Lodg
 dotnet user-secrets set "DocumentSigning:ApiKey" "<pandadoc api key>" --project api/LodgingOps.Api
 ```
 
-The SMTP and mailbox-import settings are not on the Settings page either: they are kept in Key Vault (see [infra/README.md](../infra/README.md)), and locally they are set the same way under their `Email:` and `MailboxImport:` keys. The PandaDoc and DocuSign credentials can be entered on the Settings page instead, where they win over these. Which signing tool is used, and each tool's templates, are also on the [Settings](features/settings.md) page.
+The SMTP and mailbox-import settings are not on the Settings page either: they are kept in Key Vault (see [infra/README.md](../infra/README.md)), and locally they are set the same way under their `Email:` and `MailboxImport:` keys. Restart the API after changing one. Which signing tool is used, and each tool's templates, are on the [Settings](features/settings.md) page.
 
 ### DocuSign
 
@@ -114,7 +114,7 @@ The API signs in to DocuSign as one user with [JWT Grant](https://developers.doc
 2. Add any redirect URI to the app (for example `https://www.docusign.com`), then, signed in as that user, open this once and accept:
    `https://account-d.docusign.com/oauth/auth?response_type=code&scope=signature%20impersonation&client_id=<integration key>&redirect_uri=<redirect uri>`
    (use `account.docusign.com` for production).
-3. Enter the credentials under **Signing Provider** on the [Settings](features/settings.md) page, pasting the whole private key. Or keep them out of the database: in Azure, run [`scripts/Set-AppSecrets.ps1`](../scripts/Set-AppSecrets.ps1), which asks for the path of the `.pem` file; locally:
+3. Save the credentials. In Azure, run [`scripts/Set-AppSecrets.ps1`](../scripts/Set-AppSecrets.ps1), which asks for the path of the `.pem` file. Locally:
 
 ```powershell
 dotnet user-secrets set "DocuSign:Environment" "Demo" --project api/LodgingOps.Api

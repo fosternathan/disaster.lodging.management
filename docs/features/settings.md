@@ -15,14 +15,14 @@ the Read-Only Group were removed from this table.
 | Requestor Groups | Optional Entra ID group object IDs (separated by `;`) that narrow the Requestor drop-down on a lodging request; blank lists everyone in the tenant |
 | Email From | The sender address for outbound email, including sign-in codes and invitations |
 | Mailbox Import Enabled / Poll Minutes | Whether, and how often, the staff request mailbox is checked |
-| Signing Provider | The tool new contract documents are created in: PandaDoc (the default) or DocuSign. Editing it shows the chosen tool's sign-in details, recipient role and templates below the choice, and what the tool still needs. **Save** covers the choice and the details. The other tool's settings keep their values. Searching the table for one of them finds this row |
-| PandaDoc API Key; DocuSign Environment, Integration Key, User ID, Account ID and Private Key | How the app signs in to each tool. The API key and private key are stored encrypted, never shown again and hidden in the logs: leave one blank to keep it, type a new one to replace it, or choose **Remove**. A blank detail is read from Key Vault (or user-secrets locally) |
+| Signing Provider | The tool new contract documents are created in: PandaDoc (the default) or DocuSign. Editing it shows the chosen tool's recipient role and templates below the choice, and what the tool still needs, naming any missing Key Vault secret. **Save** covers the choice and the role. The other tool's settings keep their values. Searching the table for one of them finds this row |
 | PandaDoc / DocuSign Hotel Recipient Role | The template role the hotel contact is given; *Hotel* when blank |
 
 **Contract templates** are listed below those settings, separately for each tool, and are saved as they are added, edited or deleted. They can be set up
-before the tool is switched on, once its sign-in details are saved. See [Templates](contracts.md#templates).
+before the tool is switched on, once its credentials are in Key Vault. See [Templates](contracts.md#templates).
 
-The SMTP and mailbox sign-in credentials are not here; they are environment configuration in Key Vault.
+Credentials (SMTP, mailbox sign-in, PandaDoc API key, DocuSign credentials) are not here; they are environment configuration in Key Vault.
+See [Application credentials](../../infra/README.md#application-credentials).
 
 The two welcome messages are edited with the rich text editor, can be up to 200,000 characters each (pasted images count),
 and start with sample text when first created. For columns, insert a table with one row: it is shown without borders. Clearing all the text hides the message, and it stays cleared.

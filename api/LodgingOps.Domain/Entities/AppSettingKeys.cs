@@ -23,18 +23,11 @@ public static class AppSettingKeys
     public const string MailboxImportEnabled = "MailboxImportEnabled";
     public const string MailboxImportPollMinutes = "MailboxImportPollMinutes";
 
-    // Document signing: which tool is used, and for each tool its credentials and the template role for the hotel. The templates are
-    // ContractTemplate rows. DocumentSigningRecipientRole is PandaDoc's; it predates DocuSign.
+    // Document signing: which tool is used, and for each tool the template role for the hotel. The templates are ContractTemplate
+    // rows, and the credentials are configuration (Key Vault), see AppSecrets. DocumentSigningRecipientRole is PandaDoc's; it predates DocuSign.
     public const string DocumentSigningProvider = "DocumentSigningProvider";
     public const string DocumentSigningRecipientRole = "DocumentSigningRecipientRole";
     public const string DocuSignRecipientRole = "DocuSignRecipientRole";
-    public const string PandaDocApiKey = "PandaDocApiKey";
-    public const string DocuSignEnvironment = "DocuSignEnvironment";
-    public const string DocuSignIntegrationKey = "DocuSignIntegrationKey";
-    public const string DocuSignUserId = "DocuSignUserId";
-    public const string DocuSignAccountId = "DocuSignAccountId";
-    public const string DocuSignPrivateKey = "DocuSignPrivateKey";
-    public static readonly IReadOnlyList<string> DocuSignEnvironments = ["Demo", "Production"];
 
     /// <summary>The value of MailboxImport:AuthMethod that signs in as the API's Azure identity (no password).</summary>
     public const string AuthMethodOAuth = "OAuth";
@@ -50,12 +43,6 @@ public static class AppSettingKeys
         (MailboxImportEnabled, "Mailbox Import Enabled", "True to poll the mailbox for staff lodging request emails."),
         (MailboxImportPollMinutes, "Mailbox Import Poll Minutes", "How often, in minutes, the mailbox is checked. Defaults to 5."),
         (DocumentSigningProvider, "Signing Provider", "The tool new contract documents are created in: PandaDoc or DocuSign. Documents already created stay with the tool that made them."),
-        (PandaDocApiKey, "PandaDoc API Key", "From PandaDoc's Developer Dashboard. Stored encrypted."),
-        (DocuSignEnvironment, "DocuSign Environment", "Demo for a developer account, Production for a live one. Demo when blank."),
-        (DocuSignIntegrationKey, "DocuSign Integration Key", "The app's integration key, from Apps and Keys in DocuSign."),
-        (DocuSignUserId, "DocuSign User ID", "The user ID (GUID) of the DocuSign user the app signs in as."),
-        (DocuSignAccountId, "DocuSign Account ID", "The API account ID. Optional: the user's default account when blank."),
-        (DocuSignPrivateKey, "DocuSign Private Key", "The app's whole RSA private key, including the BEGIN and END lines. Stored encrypted."),
         (DocumentSigningRecipientRole, "PandaDoc Hotel Recipient Role", "Template role given to the hotel contact when a document is created. Defaults to Hotel."),
         (DocuSignRecipientRole, "DocuSign Hotel Recipient Role", "Template role given to the hotel contact when an envelope is created. Defaults to Hotel."),
     ];
@@ -94,10 +81,11 @@ public static class AppSettingKeys
     };
 
     /// <summary>
-    /// Settings whose values must never be returned to the browser or written to the audit log. They are stored encrypted.
+    /// Settings whose values must never be returned to the browser or written to the audit log. Empty now that credentials
+    /// live in Key Vault; kept so a future secret stored in the database is masked by default.
     /// </summary>
     public static readonly IReadOnlySet<string> Secrets =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { PandaDocApiKey, DocuSignPrivateKey };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     public static bool IsSecret(string key) => Secrets.Contains(key);
 

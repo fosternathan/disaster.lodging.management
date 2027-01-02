@@ -5,7 +5,6 @@ using LodgingOps.Application.Dtos;
 using LodgingOps.Application.Mapping;
 using LodgingOps.Domain.Entities;
 using LodgingOps.Infrastructure.Persistence;
-using LodgingOps.Signing.DocuSign;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -60,14 +59,6 @@ public class SettingsController : ControllerBase
                 return BadRequest($"Signing Provider must be one of: {string.Join(", ", SigningProviders.All)}.");
             value = provider;
         }
-        if (entity.Key == AppSettingKeys.DocuSignEnvironment && value.Length > 0)
-        {
-            if (AppSettingKeys.DocuSignEnvironments.FirstOrDefault(e => e.Equals(value, StringComparison.OrdinalIgnoreCase)) is not { } environment)
-                return BadRequest($"DocuSign Environment must be one of: {string.Join(", ", AppSettingKeys.DocuSignEnvironments)}.");
-            value = environment;
-        }
-        if (entity.Key == AppSettingKeys.DocuSignPrivateKey && value.Length > 0 && !DocuSignOptions.IsPrivateKey(value))
-            return BadRequest("DocuSign Private Key must be the whole RSA private key, including the BEGIN and END lines.");
 
         // Secrets are encrypted before they are stored; everything else is saved as typed.
         entity.Value = AppSettingKeys.IsSecret(entity.Key) && _secrets is not null ? _secrets.Protect(value) : value;

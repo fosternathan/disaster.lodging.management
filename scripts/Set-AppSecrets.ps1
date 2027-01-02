@@ -182,7 +182,8 @@ foreach ($secret in $Secrets) {
     $changed = $true
   }
 
-  $isPlaceholder = $current -eq $Placeholder -or [string]::IsNullOrWhiteSpace($current)
+  # changeMe and ChangeMe count as the placeholder too, as they do in the API (AppSecrets.Usable).
+  $isPlaceholder = ($current.Trim() -replace '-', '') -eq 'changeme' -or [string]::IsNullOrWhiteSpace($current)
   if (-not $isPlaceholder) {
     $answer = Read-Host '  Already set. Keep the saved value or replace it? [K/r]'
     if ($answer -notmatch '^(r|replace)$') {

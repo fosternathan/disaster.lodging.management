@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { actAs, api, getSetting, setSetting, uniqueValue } from './helpers';
 
-// Each row shows the setting's friendly name; its edit button keeps the key in the accessible name. The SMTP and IMAP
-// connection details are in Key Vault, so they are not listed here.
+// Each row shows the setting's friendly name; its edit button keeps the key in the accessible name. The SMTP, IMAP
+// and signing tool credentials are in Key Vault, so they are not listed here.
 const KNOWN_ROWS: [key: string, name: string][] = [
   ['DRResEmailTo', 'DR Reservation Email To'],
   ['DocumentSigningProvider', 'Signing Provider'],
@@ -13,8 +13,8 @@ const KNOWN_ROWS: [key: string, name: string][] = [
 
 // Edited under Signing Provider, and shown only while their tool is the one chosen there.
 const SIGNING_ROWS: Record<'PandaDoc' | 'DocuSign', string[]> = {
-  PandaDoc: ['PandaDoc API Key', 'PandaDoc Hotel Recipient Role'],
-  DocuSign: ['DocuSign Integration Key', 'DocuSign User ID', 'DocuSign Account ID', 'DocuSign Private Key', 'DocuSign Hotel Recipient Role'],
+  PandaDoc: ['PandaDoc Hotel Recipient Role'],
+  DocuSign: ['DocuSign Hotel Recipient Role'],
 };
 
 const editor = (page: Page, key: string) => page.getByRole('region', { name: `Edit ${key}` });
@@ -39,8 +39,8 @@ test.describe('Settings (admin)', () => {
 
   test('the signing provider shows the chosen tool\'s settings below it and saves both together', async ({ page, request }) => {
     const provider = await getSetting(request, 'DocumentSigningProvider');
-    const user = await getSetting(request, 'DocuSignUserId');
-    const nextUser = `e2e-${Date.now()}`;
+    const role = await getSetting(request, 'DocuSignRecipientRole');
+    const nextRole = `e2e-${Date.now()}`;
     const panel = editor(page, 'DocumentSigningProvider');
     const expectOnly = async (shown: 'PandaDoc' | 'DocuSign', hidden: 'PandaDoc' | 'DocuSign') => {
       for (const name of SIGNING_ROWS[shown]) await expect(panel.getByLabel(name, { exact: true })).toBeVisible();
@@ -58,35 +58,15 @@ test.describe('Settings (admin)', () => {
       await page.getByRole('option', { name: 'DocuSign' }).click();
       await expectOnly('DocuSign', 'PandaDoc');
 
-      await panel.getByRole('textbox', { name: 'DocuSign User ID' }).fill(nextUser);
+      await panel.getByRole('textbox', { name: 'DocuSign Hotel Recipient Role' }).fill(nextRole);
       await panel.getByRole('button', { name: 'Save' }).click();
       await expect(panel.getByText('Saved.', { exact: true })).toBeVisible(); // stays open for the templates
 
       expect((await getSetting(request, 'DocumentSigningProvider')).value).toBe('DocuSign');
-      expect((await getSetting(request, 'DocuSignUserId')).value).toBe(nextUser);
+      expect((await getSetting(request, 'DocuSignRecipientRole')).value).toBe(nextRole);
     } finally {
-      await setSetting(request, user.id, user.value);
+      await setSetting(request, role.id, role.value);
       await setSetting(request, provider.id, provider.value || 'PandaDoc');
-    }
-  });
-
-  test('a saved API key is never sent back to the browser', async ({ page, request }) => {
-    const key = await getSetting(request, 'PandaDocApiKey');
-    test.skip(key.value !== '', 'a real key is saved here');
-    const panel = editor(page, 'DocumentSigningProvider');
-    try {
-      await setSetting(request, (await getSetting(request, 'DocumentSigningProvider')).id, 'PandaDoc');
-      await page.reload();
-      await page.getByRole('button', { name: 'Edit DocumentSigningProvider' }).click();
-      await panel.getByLabel('PandaDoc API Key', { exact: true }).fill('e2e-not-a-real-key');
-      await panel.getByRole('button', { name: 'Save' }).click();
-      await expect(panel.getByText('Saved.', { exact: true })).toBeVisible();
-
-      expect((await getSetting(request, 'PandaDocApiKey')).value).not.toContain('e2e');
-      await expect(panel.getByLabel('PandaDoc API Key', { exact: true })).toHaveValue('');
-      await expect(panel.getByRole('button', { name: 'Remove the saved PandaDoc API Key' })).toBeVisible();
-    } finally {
-      await setSetting(request, key.id, '');
     }
   });
 

@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { Button, Divider, Field, Input, MessageBar, MessageBarBody, Option, Textarea } from '@fluentui/react-components';
+import { Button, Divider, Field, Input, MessageBar, MessageBarBody, Option } from '@fluentui/react-components';
 import { getErrorMessage } from '../../api/errors';
 import type { AppSetting } from '../../api/types';
 import { Dropdown } from '../../components/Dropdown';
 import { ContractTemplatesSection } from './ContractTemplatesSection';
 import { useSigningProviders } from './contractTemplates.api';
 import { useUpdateAppSettings } from './settings.api';
-import {
-  DOCUSIGN_ENVIRONMENT_KEY, DOCUSIGN_ENVIRONMENTS, DOCUSIGN_PRIVATE_KEY, settingsForTool, SIGNING_TOOLS, signingUpdates, type SigningDrafts,
-} from './signingSettings';
+import { settingsForTool, SIGNING_TOOLS, signingUpdates } from './signingSettings';
 
 interface Props {
   provider: AppSetting;
@@ -17,19 +15,19 @@ interface Props {
 }
 
 /**
- * Chooses the signing tool and, below the choice, edits the chosen tool's sign-in details and templates. Save covers the choice and the
- * sign-in details and leaves the editor open, because the templates can only be listed once the sign-in details are saved.
+ * Chooses the signing tool and, below the choice, edits the chosen tool's settings and templates. Save covers the choice and the
+ * settings and leaves the editor open; templates are saved on their own. The tools' credentials are in Key Vault, so they are not here.
  */
 export function SigningProviderEditor({ provider, settings, onClose }: Props) {
   const update = useUpdateAppSettings();
   const { data: providers } = useSigningProviders();
   const [tool, setTool] = useState(provider.value || SIGNING_TOOLS[0]);
-  const [drafts, setDrafts] = useState<SigningDrafts>({});
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState(false);
 
   const updates = signingUpdates(settings, provider, tool, drafts);
   const missing = providers?.find((p) => p.name === tool)?.missing ?? [];
-  const change = (id: number, value: string | null) => {
+  const change = (id: number, value: string) => {
     setSaved(false);
     setDrafts((all) => ({ ...all, [id]: value }));
   };
@@ -54,7 +52,7 @@ export function SigningProviderEditor({ provider, settings, onClose }: Props) {
       )}
       {settingsForTool(settings, tool).map((s) => (
         <Field key={s.id} label={s.displayName?.trim() || s.key} hint={s.description ?? undefined}>
-          {(field) => <SettingInput setting={s} draft={drafts[s.id]} field={field} onChange={(value) => change(s.id, value)} />}
+          <Input value={drafts[s.id] ?? s.value} onChange={(_, d) => change(s.id, d.value)} />
         </Field>
       ))}
       {saved && <MessageBar intent="success"><MessageBarBody>Saved.</MessageBarBody></MessageBar>}
@@ -65,38 +63,5 @@ export function SigningProviderEditor({ provider, settings, onClose }: Props) {
       <Divider />
       <ContractTemplatesSection key={tool} provider={tool} />
     </>
-  );
-}
-
-interface SettingInputProps {
-  setting: AppSetting;
-  draft: string | null | undefined;
-  /** The label and hint links Field gives its control. */
-  field: object;
-  onChange: (value: string | null) => void;
-}
-
-function SettingInput({ setting, draft, field, onChange }: SettingInputProps) {
-  if (setting.key === DOCUSIGN_ENVIRONMENT_KEY) {
-    const value = draft ?? setting.value;
-    return (
-      <Dropdown {...field} placeholder="Choose an environment" value={value} selectedOptions={value ? [value] : []} onOptionSelect={(_, d) => d.optionValue && onChange(d.optionValue)}>
-        {DOCUSIGN_ENVIRONMENTS.map((name) => <Option key={name} value={name}>{name}</Option>)}
-      </Dropdown>
-    );
-  }
-  if (!setting.isSecret) return <Input {...field} value={draft ?? setting.value} onChange={(_, d) => onChange(d.value)} />;
-
-  const placeholder = draft === null ? 'Removed when you save' : setting.value ? 'Saved. Enter a new value to replace it.' : 'Not set here';
-  const shared = { ...field, placeholder, value: draft ?? '', autoComplete: 'off' };
-  return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-      {setting.key === DOCUSIGN_PRIVATE_KEY
-        ? <Textarea {...shared} style={{ flex: 1 }} rows={4} spellCheck={false} onChange={(_, d) => onChange(d.value)} />
-        : <Input {...shared} style={{ flex: 1 }} type="password" autoComplete="new-password" onChange={(_, d) => onChange(d.value)} />}
-      {setting.value && draft !== null && (
-        <Button aria-label={`Remove the saved ${setting.displayName?.trim() || setting.key}`} onClick={() => onChange(null)}>Remove</Button>
-      )}
-    </div>
   );
 }

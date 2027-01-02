@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using LodgingOps.Api.Controllers;
 using LodgingOps.Application.Abstractions;
 using LodgingOps.Application.Dtos;
@@ -189,78 +187,43 @@ public class SigningProviderSelectionTests
     }
 
     [Fact]
-    public async Task Saving_checks_the_provider_the_environment_and_the_private_key()
+    public async Task Saving_checks_the_provider()
     {
         await AppSettingsSeeder.EnsureKnownAsync(_db);
-        var controller = new SettingsController(_db, new TestCurrentUser(AppRole.Admin), new ReversingProtector());
+        var controller = new SettingsController(_db, new TestCurrentUser(AppRole.Admin));
         async Task<ActionResult<AppSettingDto>> Save(string key, string value) => await controller.Update(_db.AppSettings.Single(s => s.Key == key).Id, new(value), default);
         Assert.Equal("PandaDoc", _db.AppSettings.Single(s => s.Key == AppSettingKeys.DocumentSigningProvider).Value); // the starting value
 
         Assert.Equal("DocuSign", ValueOf(await Save(AppSettingKeys.DocumentSigningProvider, " docusign ")).Value);
         Assert.Equal(400, StatusOf(await Save(AppSettingKeys.DocumentSigningProvider, "Other")));
-        Assert.Equal("Production", ValueOf(await Save(AppSettingKeys.DocuSignEnvironment, "production")).Value);
-        Assert.Equal(400, StatusOf(await Save(AppSettingKeys.DocuSignEnvironment, "Staging")));
-        var bad = await Save(AppSettingKeys.DocuSignPrivateKey, "super-secret");
-        Assert.Equal(400, StatusOf(bad));
-        Assert.DoesNotContain("super-secret", MessageOf(bad));
     }
 
-    [Theory]
-    [InlineData(AppSettingKeys.PandaDocApiKey)]
-    [InlineData(AppSettingKeys.DocuSignPrivateKey)]
-    public async Task A_saved_credential_is_encrypted_and_never_returned(string key)
+    [Fact]
+    public async Task Credentials_and_the_retired_template_settings_are_not_on_the_Settings_page()
     {
         await AppSettingsSeeder.EnsureKnownAsync(_db);
-        using var rsa = RSA.Create(2048);
-        var secret = rsa.ExportRSAPrivateKeyPem();
-        var controller = new SettingsController(_db, new TestCurrentUser(AppRole.Admin), new ReversingProtector());
+        Set("DocuSignFieldMapping", "left over");
 
-        var saved = ValueOf(await controller.Update(_db.AppSettings.Single(s => s.Key == key).Id, new(secret), default));
+        var keys = ValueOf(await new SettingsController(_db, new TestCurrentUser(AppRole.Admin)).GetAll(default)).Select(s => s.Key)
+            .Where(k => k.StartsWith("PandaDoc") || k.StartsWith("DocuSign") || k.StartsWith("DocumentSigning"));
 
-        Assert.DoesNotContain("PRIVATE", saved.Value);
-        var stored = _db.AppSettings.Single(s => s.Key == key).Value;
-        Assert.StartsWith(SecretValue.Prefix, stored);
-        Assert.DoesNotContain("PRIVATE", stored);
-        Assert.DoesNotContain("PRIVATE", JsonSerializer.Serialize(ValueOf(await controller.GetAll(default))));
+        Assert.Equal(["DocumentSigningProvider", "DocumentSigningRecipientRole", "DocuSignRecipientRole"], keys);
     }
 
     [Fact]
-    public async Task Saved_credentials_are_decrypted_and_a_blank_one_falls_back_to_configuration()
-    {
-        var protector = new ReversingProtector();
-        Set(AppSettingKeys.DocuSignPrivateKey, protector.Protect("saved"));
-        Set(AppSettingKeys.DocuSignIntegrationKey, "");
-        var config = TestConfiguration.Of((AppSecrets.DocuSignPrivateKey, "vault"), (AppSecrets.DocuSignIntegrationKey, "ik"), (AppSecrets.DocuSignUserId, AppSecrets.Placeholder));
-
-        var values = await new SigningCredentials(_db, config, protector).ReadAsync(default, AppSecrets.DocuSignPrivateKey, AppSecrets.DocuSignIntegrationKey, AppSecrets.DocuSignUserId);
-
-        Assert.Equal(("saved", "ik", ""), (values[AppSecrets.DocuSignPrivateKey], values[AppSecrets.DocuSignIntegrationKey], values[AppSecrets.DocuSignUserId]));
-    }
-
-    [Fact]
-    public async Task Both_libraries_are_registered_and_a_changed_credential_needs_no_restart()
+    public async Task Both_libraries_are_registered_and_DocuSign_credentials_come_from_configuration()
     {
         var config = TestConfiguration.Of((AppSecrets.DocuSignIntegrationKey, "ik"), (AppSecrets.DocuSignPrivateKey, AppSecrets.Placeholder));
         var services = new ServiceCollection().AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(config).AddSingleton<IApplicationDbContext>(_db);
-        LodgingOps.Api.ServiceCollectionExtensions.AddLodgingOpsDocumentSigning(services);
+        LodgingOps.Api.ServiceCollectionExtensions.AddLodgingOpsDocumentSigning(services, config);
         using var scope = services.BuildServiceProvider(validateScopes: true).CreateScope();
 
         var providers = scope.ServiceProvider.GetRequiredService<IDocumentSigningProviders>();
 
         Assert.IsType<PandaDocSigningProvider>(providers.Find("PandaDoc"));
         var docuSign = Assert.IsType<DocuSignSigningProvider>(providers.Find("DocuSign"));
-        Assert.Equal(["DocuSign user ID", "DocuSign private key"], await docuSign.MissingCredentialsAsync(default)); // the placeholder counts as not set
-        Set(AppSettingKeys.DocuSignUserId, "user");
-        Assert.Equal(["DocuSign private key"], await docuSign.MissingCredentialsAsync(default));
+        Assert.Equal(["DocuSign user ID (DocuSign--UserId)", "DocuSign private key (DocuSign--PrivateKey)"], await docuSign.MissingCredentialsAsync(default)); // the placeholder counts as not set
     }
-}
-
-/// <summary>Stands in for encryption: reverses the text, so a test can tell stored from readable.</summary>
-internal sealed class ReversingProtector : ISecretProtector
-{
-    public string Protect(string plaintext) => plaintext.Length == 0 || SecretValue.IsProtected(plaintext) ? plaintext : SecretValue.Prefix + Reverse(plaintext);
-    public string Unprotect(string stored) => SecretValue.IsProtected(stored) ? Reverse(stored[SecretValue.Prefix.Length..]) : stored;
-    private static string Reverse(string text) => new(text.Reverse().ToArray());
 }
 
 public class SigningFieldMappingTests

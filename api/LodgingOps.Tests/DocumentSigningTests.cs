@@ -259,25 +259,20 @@ public class DocumentSigningSettingsTests
     }
 
     [Fact]
-    public async Task The_api_key_falls_back_to_configuration_and_the_role_to_Hotel()
+    public async Task The_api_key_is_read_from_configuration_and_the_role_defaults_to_Hotel()
     {
         var config = TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, " k "));
 
         Assert.Equal(new DocumentSigningSettings("k", "Hotel"), await (await Reader(config)).GetAsync(default));
     }
 
-    [Fact]
-    public async Task An_api_key_saved_on_the_Settings_page_wins_over_configuration()
+    [Theory]
+    [InlineData(AppSecrets.Placeholder)]
+    [InlineData("changeMe")]
+    [InlineData(" ChangeMe ")]
+    public async Task A_placeholder_api_key_is_read_as_not_set(string placeholder)
     {
-        var config = TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, "old"));
-
-        Assert.Equal("new", (await (await Reader(config, (AppSettingKeys.PandaDocApiKey, "new"))).GetAsync(default)).ApiKey);
-    }
-
-    [Fact]
-    public async Task A_placeholder_api_key_is_read_as_not_set()
-    {
-        var config = TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, AppSecrets.Placeholder));
+        var config = TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, placeholder));
 
         Assert.Equal(string.Empty, (await (await Reader(config)).GetAsync(default)).ApiKey);
     }

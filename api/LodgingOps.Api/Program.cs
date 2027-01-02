@@ -31,7 +31,7 @@ builder.Services.AddHttpContextAccessor();
 builder.AddLodgingOpsAuth();
 builder.Services.AddLodgingOpsRateLimiting(builder.Configuration);
 
-// Secret settings stored in the database (the signing tools' API key and private key) are encrypted with Data Protection.
+// Any secret setting stored in the database is encrypted with Data Protection (none today: credentials live in Key Vault).
 builder.Services.AddLodgingOpsDataProtection(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
 builder.Services.AddScoped<IRequestIdGenerator, RequestIdGenerator>();
@@ -46,7 +46,7 @@ builder.Services.AddScoped<DisasterArchiveService>();
 builder.Services.AddScoped<ReservationReportService>();
 builder.Services.AddLodgingOpsDocumentStorage(builder.Configuration);
 builder.Services.AddLodgingOpsEmail();
-builder.Services.AddLodgingOpsDocumentSigning();
+builder.Services.AddLodgingOpsDocumentSigning(builder.Configuration);
 builder.Services.AddHttpClient<IGeocodingService, AzureMapsGeocodingService>(client =>
 {
     client.BaseAddress = new Uri("https://atlas.microsoft.com/");

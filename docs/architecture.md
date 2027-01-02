@@ -75,11 +75,10 @@ Enums (see `LodgingOps.Domain/Enums/Enums.cs`): `ClientStatus`, `LodgingRequestA
   The destination opens its edit dialog and shows a breadcrumb ("Back to …"). Closing the dialog or using the breadcrumb returns
   to the originating screen — and, from a Disaster Response, to the same tab. See [Data grids](features/data-grids.md).
 - **Document storage** — local disk (`App_Data`) in development, Azure Blob Storage when `Storage:Provider=AzureBlob`.
-- **Credentials** — the SMTP and IMAP usernames and passwords live in the environment's Key Vault, not in
-  the `AppSettings` table. The API loads them at startup with its managed identity (`KeyVaultSecretLoader`); locally they come
-  from user-secrets. A credential that is still `CHANGE-ME` counts as not set. Any secret setting stored in the database is
-  encrypted with `ISecretProtector` (ASP.NET Core Data Protection, `enc:v1:…`), masked in the API and the audit log. Those are the PandaDoc API
-  key and the DocuSign private key, which admins enter on the Settings page; a signing credential left blank there is read from Key Vault. The key ring is kept outside the
+- **Credentials** — the SMTP and IMAP usernames and passwords, the PandaDoc API key and the DocuSign app's credentials live in the environment's Key Vault, not in
+  the `AppSettings` table. The API loads them at startup with its managed identity (`KeyVaultSecretLoader`), which can only read them; locally they come
+  from user-secrets. A credential that is still `CHANGE-ME` (or `changeMe`) counts as not set. Any secret setting stored in the database is
+  encrypted with `ISecretProtector` (ASP.NET Core Data Protection, `enc:v1:…`); none are used today. The key ring is kept outside the
   database: the private `dataprotection` blob container in Azure, `App_Data/keys` locally.
 - **Authorization** — every endpoint needs a signed-in user with a role (the fallback policy). Writes declare
   `[Authorize(Policy = Policies.CanEdit)]` (Admin or FullAccess) and administration screens `[Authorize(Policy = Policies.Admin)]`
