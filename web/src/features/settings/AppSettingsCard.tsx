@@ -8,7 +8,6 @@ import {
   Input,
   MessageBar,
   MessageBarBody,
-  Option,
   Spinner,
   Table,
   TableBody,
@@ -24,8 +23,9 @@ import { EditRegular, SearchRegular } from '@fluentui/react-icons';
 import { useAppSettings, useUpdateAppSetting } from './settings.api';
 import { getErrorMessage } from '../../api/errors';
 import type { AppSetting } from '../../api/types';
-import { Dropdown } from '../../components/Dropdown';
 import { isRichTextEmpty, RichTextEditor } from '../../components/RichTextEditor';
+import { SigningProviderEditor } from './SigningProviderEditor';
+import { isSigningToolSetting, SIGNING_PROVIDER_KEY } from './signingSettings';
 
 /**
  * Admin key/value application settings: search the grid, click a row's edit icon, and the
@@ -40,9 +40,6 @@ const settingLabel = (s: AppSetting) => s.displayName?.trim() || s.key;
 /** Settings stored as HTML and edited with the rich text editor. */
 const isRichText = (s: AppSetting) => s.key === 'WelcomeMessage' || s.key === 'DrWelcomeMessage';
 
-/** Settings that take one of a few values, and what they are (the API checks them too). */
-const CHOICES: Record<string, string[]> = { DocumentSigningProvider: ['PandaDoc', 'DocuSign'] };
-
 export function AppSettingsCard() {
   const { data, isLoading, isError } = useAppSettings();
   const update = useUpdateAppSetting();
@@ -50,12 +47,17 @@ export function AppSettingsCard() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
 
-
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!data) return [];
-    const all = [...data].sort((a, b) => settingLabel(a).localeCompare(settingLabel(b), undefined, { sensitivity: 'base' }));
-    return term ? all.filter((s) => `${s.key} ${settingLabel(s)} ${s.value}`.toLowerCase().includes(term)) : all;
+    const searchText = (s: AppSetting) => `${s.key} ${settingLabel(s)} ${s.value}`;
+    // The signing tools' settings are edited under Signing Provider, so searching for one of them finds that row.
+    const toolText = (data ?? []).filter((s) => isSigningToolSetting(s.key)).map(searchText).join(' ');
+    const all = (data ?? [])
+      .filter((s) => !isSigningToolSetting(s.key))
+      .sort((a, b) => settingLabel(a).localeCompare(settingLabel(b), undefined, { sensitivity: 'base' }));
+    return term
+      ? all.filter((s) => (s.key === SIGNING_PROVIDER_KEY ? `${searchText(s)} ${toolText}` : searchText(s)).toLowerCase().includes(term))
+      : all;
   }, [data, search]);
 
   const editing = data?.find((s) => s.id === editingId) ?? null;
@@ -146,47 +148,44 @@ export function AppSettingsCard() {
           >
             <Body1Strong>Edit {settingLabel(editing)}</Body1Strong>
             {editing.description && <Caption1>{editing.description}</Caption1>}
-            {update.isError && (
-              <MessageBar intent="error">
-                <MessageBarBody>{getErrorMessage(update.error)}</MessageBarBody>
-              </MessageBar>
-            )}
-            {editing.isSecret ? (
-              <>
-                <Input
-                  aria-label="Value"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={editing.value ? 'Enter a new value to replace the saved one' : 'Not set'}
-                  value={draft}
-                  onChange={(_, d) => setDraft(d.value)}
-                />
-                <Caption1>Saved secrets are hidden. Saving a blank value clears it.</Caption1>
-              </>
-            ) : isRichText(editing) ? (
-              <RichTextEditor key={editing.id} ariaLabel="Value" value={draft} onChange={setDraft} />
-            ) : CHOICES[editing.key] ? (
-              <Dropdown
-                aria-label="Value"
-                value={draft}
-                selectedOptions={[draft]}
-                onOptionSelect={(_, d) => d.optionValue && setDraft(d.optionValue)}
-              >
-                {CHOICES[editing.key].map((choice) => <Option key={choice} value={choice}>{choice}</Option>)}
-              </Dropdown>
+            {editing.key === SIGNING_PROVIDER_KEY ? (
+              <SigningProviderEditor provider={editing} settings={data ?? []} onClose={stopEditing} />
             ) : (
-              <Textarea aria-label="Value" rows={4} value={draft} onChange={(_, d) => setDraft(d.value)} />
+              <>
+                {update.isError && (
+                  <MessageBar intent="error">
+                    <MessageBarBody>{getErrorMessage(update.error)}</MessageBarBody>
+                  </MessageBar>
+                )}
+                {editing.isSecret ? (
+                  <>
+                    <Input
+                      aria-label="Value"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder={editing.value ? 'Enter a new value to replace the saved one' : 'Not set'}
+                      value={draft}
+                      onChange={(_, d) => setDraft(d.value)}
+                    />
+                    <Caption1>Saved secrets are hidden. Saving a blank value clears it.</Caption1>
+                  </>
+                ) : isRichText(editing) ? (
+                  <RichTextEditor key={editing.id} ariaLabel="Value" value={draft} onChange={setDraft} />
+                ) : (
+                  <Textarea aria-label="Value" rows={4} value={draft} onChange={(_, d) => setDraft(d.value)} />
+                )}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button
+                    appearance="primary"
+                    disabled={update.isPending}
+                    onClick={() => update.mutate({ id: editing.id, value: draft }, { onSuccess: stopEditing })}
+                  >
+                    Save
+                  </Button>
+                  <Button appearance="secondary" onClick={stopEditing}>Cancel</Button>
+                </div>
+              </>
             )}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button
-                appearance="primary"
-                disabled={update.isPending}
-                onClick={() => update.mutate({ id: editing.id, value: draft }, { onSuccess: stopEditing })}
-              >
-                Save
-              </Button>
-              <Button appearance="secondary" onClick={stopEditing}>Cancel</Button>
-            </div>
           </section>
         )}
       </div>
