@@ -28,7 +28,7 @@ import {
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { RecordStamp, type Stamped } from '../history/RecordStamp';
-import { RecordHistoryButton } from '../history/RecordHistoryButton';
+import { ActivityTab } from '../history/ActivityTab';
 import { RichTextEditor, isRichTextEmpty } from '../../components/RichTextEditor';
 import { GoToButton } from '../../components/GoToButton';
 import {
@@ -75,7 +75,7 @@ const useStyles = makeStyles({
   },
 });
 
-export type HotelFormTab = 'general' | 'defaults' | 'contracts' | 'disasterResponses' | 'lodgingRequests';
+export type HotelFormTab = 'general' | 'defaults' | 'contracts' | 'disasterResponses' | 'lodgingRequests' | 'activity';
 
 export const EMPTY_HOTEL_FORM: UpsertHotel = {
   name: '',
@@ -211,6 +211,7 @@ export function HotelFormDialog({ notice, mode, open, onOpenChange, initialValue
               {showRelatedTab && <Tab value="contracts">{tabLabel('Contracts', contractsLoaded ? contractsForHotel.length : undefined)}</Tab>}
               {showRelatedTab && <Tab value="disasterResponses">{tabLabel('Disaster Responses', allLoaded ? disasterResponsesForHotel.length : undefined)}</Tab>}
               {showRelatedTab && <Tab value="lodgingRequests">{tabLabel('Lodging Requests', lodgingRequestsLoaded ? lodgingRequestsForHotel.length : undefined)}</Tab>}
+              {showRelatedTab && <Tab value="activity">Activity</Tab>}
             </TabList>
 
             {selectedTab === 'general' && (
@@ -384,6 +385,8 @@ export function HotelFormDialog({ notice, mode, open, onOpenChange, initialValue
               </div>
             )}
 
+            {selectedTab === 'activity' && showRelatedTab && hotelId && <ActivityTab type="hotel" id={hotelId} />}
+
             {selectedTab === 'lodgingRequests' && showRelatedTab && (
               <div className={styles.tabPanel}>
                 <Table>
@@ -422,7 +425,6 @@ export function HotelFormDialog({ notice, mode, open, onOpenChange, initialValue
           {mode === 'edit' && record && (
             <DialogActions position="start">
               <RecordStamp record={record} />
-              {hotelId != null && <RecordHistoryButton type="hotel" id={hotelId} title="Hotel history" />}
             </DialogActions>
           )}
           <DialogActions position="end">

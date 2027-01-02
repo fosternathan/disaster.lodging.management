@@ -28,6 +28,7 @@ import {
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { RecordStamp, type Stamped } from '../history/RecordStamp';
+import { ActivityTab } from '../history/ActivityTab';
 import { AddRegular, DeleteRegular, DocumentAddRegular, DocumentDismissRegular, DocumentTableRegular } from '@fluentui/react-icons';
 import { ContractLodgingRequestsTab } from './ContractLodgingRequestsTab';
 import { ContractDocumentsTab, type PendingUpload } from './ContractDocumentsTab';
@@ -187,7 +188,7 @@ interface ContractFormDialogProps {
   signing?: { status: string; hasDocument: boolean; busy?: boolean; onGenerate: () => void; onRemove: () => void };
 }
 
-type ContractTab = 'details' | 'rooms' | 'rates' | 'terms' | 'lodgingRequests' | 'documents' | 'links';
+type ContractTab = 'details' | 'rooms' | 'rates' | 'terms' | 'lodgingRequests' | 'documents' | 'links' | 'activity';
 
 export function ContractFormDialog({
   notice,
@@ -232,6 +233,8 @@ export function ContractFormDialog({
   const [selectedLodgingRequestIds, setSelectedLodgingRequestIds] = useState<Set<number>>(new Set(currentLodgingRequestIds ?? []));
   const [selectedTab, setSelectedTab] = useState<ContractTab>('details');
   const { isAdmin, canEdit } = useAuth();
+  // A contract's audit entries are Admin only, as the API enforces; a version not saved yet has none.
+  const showActivity = isAdmin && mode === 'edit' && !!contractId && !isAmendmentDraft;
   const [reportOpen, setReportOpen] = useState(false);
 
   // Documents and links are queued here and only written when Save is clicked; Cancel discards the queue.
@@ -332,6 +335,7 @@ export function ContractFormDialog({
               {(mode === 'create' || contractId) && <Tab value="lodgingRequests">Lodging Requests</Tab>}
               {mode === 'edit' && contractId && <Tab value="documents">Documents</Tab>}
               {mode === 'edit' && contractId && <Tab value="links">Links</Tab>}
+              {showActivity && <Tab value="activity">Activity</Tab>}
             </TabList>
 
             <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
@@ -641,6 +645,8 @@ export function ContractFormDialog({
               </div>
             )}
             </fieldset>
+            {/* Outside the fieldset, so its sort and filters still work in view mode. */}
+            {selectedTab === 'activity' && showActivity && contractId && <ActivityTab type="contract" id={contractId} />}
             {record && !isAmendmentDraft && <RecordStamp record={record} />}
           </DialogContent>
           {mode === 'edit' && contractId && (

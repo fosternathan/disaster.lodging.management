@@ -29,7 +29,7 @@ import {
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { RecordStamp, type Stamped } from '../history/RecordStamp';
-import { RecordHistoryButton } from '../history/RecordHistoryButton';
+import { ActivityTab } from '../history/ActivityTab';
 import { RichTextEditor, isRichTextEmpty } from '../../components/RichTextEditor';
 import { useDisasterResponses } from '../disaster-responses/disasterResponses.api';
 import { useLodgingRequests } from '../lodging-requests/lodgingRequests.api';
@@ -73,7 +73,7 @@ export function submissionValue(form: UpsertClient): UpsertClient {
   return { ...form, checkOutDate: null, lockoutDate: null, lockoutReason: '' };
 }
 
-export type ClientFormTab = 'details' | 'lodgingRequests' | 'hotels' | 'contracts' | 'roomHistory';
+export type ClientFormTab = 'details' | 'lodgingRequests' | 'hotels' | 'contracts' | 'roomHistory' | 'activity';
 
 export const EMPTY_CLIENT_FORM: UpsertClient = {
   disasterResponseId: 0,
@@ -233,6 +233,7 @@ export function ClientFormDialog({ notice, mode, open, onOpenChange, initialValu
               {showRelatedTab && <Tab value="hotels">{tabLabel('Hotels', hotelCount)}</Tab>}
               {showRelatedTab && <Tab value="contracts">{tabLabel('Contracts', contractCount)}</Tab>}
               {showRelatedTab && <Tab value="roomHistory">{tabLabel('Room Number History', roomHistory?.length)}</Tab>}
+              {showRelatedTab && <Tab value="activity">Activity</Tab>}
             </TabList>
 
             {selectedTab === 'details' && (
@@ -389,6 +390,8 @@ export function ClientFormDialog({ notice, mode, open, onOpenChange, initialValu
               </div>
             )}
 
+            {selectedTab === 'activity' && showRelatedTab && clientId && <ActivityTab type="client" id={clientId} />}
+
             {selectedTab === 'lodgingRequests' && showRelatedTab && (
               <div className={styles.tabPanel}>
                 <Table>
@@ -428,7 +431,6 @@ export function ClientFormDialog({ notice, mode, open, onOpenChange, initialValu
           {mode === 'edit' && record && (
             <DialogActions position="start">
               <RecordStamp record={record} />
-              {clientId != null && <RecordHistoryButton type="client" id={clientId} title="Client history" />}
             </DialogActions>
           )}
           <DialogActions position="end">

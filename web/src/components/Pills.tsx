@@ -88,3 +88,10 @@ export function SigningStatusPill({ status }: { status?: string | null }) {
   if (!status) return <>—</>;
   return <Pill color={signingStatusColor(status)}>{formatSigningStatus(status)}</Pill>;
 }
+
+const CHANGE_TYPE_COLORS: Record<string, PillColor> = { Added: 'success', Modified: 'brand', Deleted: 'danger' };
+
+/** What an audit log entry did: Added, Modified or Deleted. */
+export function ChangeTypePill({ changeType }: { changeType: string }) {
+  return <Pill color={CHANGE_TYPE_COLORS[changeType] ?? 'informative'}>{changeType}</Pill>;
+}

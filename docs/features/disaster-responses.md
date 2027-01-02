@@ -35,6 +35,7 @@ Tabs, in edit mode:
 | Contracts | This DR's contracts in a data grid |
 | Hotels | The hotels under contract for this DR, with their available rooms by room type (below) |
 | Lodging Requests | This DR's requests in a data grid |
+| Activity | What changed on this DR, when and by whom ([Activity on a record](logs-and-history.md#activity-on-a-record)) |
 
 Each related-record grid has a **Go to** button (primary-colored, with a tooltip such as *Go to 789-25C-Smith-01*) at the start of
 every row. It opens that record's own edit dialog on its screen, filtered to this DR. **Closing that dialog, or using the
