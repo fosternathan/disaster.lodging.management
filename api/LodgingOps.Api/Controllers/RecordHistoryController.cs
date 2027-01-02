@@ -1,13 +1,16 @@
+using LodgingOps.Api.Auth;
 using LodgingOps.Application.Abstractions;
 using LodgingOps.Application.Dtos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace LodgingOps.Api.Controllers;
 
 /// <summary>
-/// The change history of one Client, Hotel or Lodging Request, for anyone who can open that record. The whole audit log
-/// stays Admin only (<see cref="AuditLogsController"/>); DR users are refused by the default-deny filter.
+/// The change history of one record, shown on its Activity tab. Clients, Hotels and Lodging Requests are open to anyone who can
+/// open that record; Contracts and Disaster Responses are Admin only, like the whole audit log
+/// (<see cref="AuditLogsController"/>). DR users are refused by the default-deny filter.
 /// </summary>
 [ApiController]
 [Route("api/record-history")]
@@ -26,8 +29,21 @@ public class RecordHistoryController(IApplicationDbContext db) : ControllerBase
             "lodging-request" => ("LodgingRequest", await db.LodgingRequests.AnyAsync(x => x.Id == id && !x.IsHidden, ct)),
             _ => (string.Empty, false),
         };
-        if (!visible) return NotFound();
+        return visible ? await HistoryOf(entityName, id, ct) : NotFound();
+    }
 
+    [HttpGet("contract/{id:int}")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<List<AuditLogEntryDto>>> GetContract(int id, CancellationToken ct) =>
+        await db.Contracts.AnyAsync(x => x.Id == id && !x.IsHidden, ct) ? await HistoryOf("Contract", id, ct) : NotFound();
+
+    [HttpGet("disaster-response/{id:int}")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<List<AuditLogEntryDto>>> GetDisasterResponse(int id, CancellationToken ct) =>
+        await db.DisasterResponses.AnyAsync(x => x.Id == id, ct) ? await HistoryOf("DisasterResponse", id, ct) : NotFound();
+
+    private async Task<List<AuditLogEntryDto>> HistoryOf(string entityName, int id, CancellationToken ct)
+    {
         var items = await db.AuditLog.AsNoTracking()
             .Where(a => a.EntityName == entityName && a.EntityId == id)
             .OrderByDescending(a => a.ChangedAtUtc).ThenByDescending(a => a.Id)

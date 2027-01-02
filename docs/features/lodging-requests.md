@@ -82,7 +82,7 @@ This creates a new linked request and, when a contract is affected, a [contract 
 
 ## Editing a request
 
-The edit dialog has tabs **General**, **Contracts** and **Hotels**; the last two are grids (with a *Go to contract* / *Go to hotel* link on each row) of the contract versions the request is covered by and the
+The edit dialog has tabs **General**, **Contracts**, **Hotels** and [**Activity**](logs-and-history.md#activity-on-a-record); Contracts and Hotels are grids (with a *Go to contract* / *Go to hotel* link on each row) of the contract versions the request is covered by and the
 hotels assigned to it. **Delete** removes a request immediately; the API refuses if it is still tied to a Client or on a Contract.
 
 Following *Go to contract*, *Go to hotel* or *Go to Client* shows a breadcrumb on the target screen; the breadcrumb (or the browser Back button) reopens the same request on the tab it was left from. Unsaved edits in the dialog are not kept.

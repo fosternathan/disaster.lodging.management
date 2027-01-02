@@ -106,6 +106,41 @@ public class ContractActionTests
         Assert.Equal(404, StatusOf(await controller.Get("hotel", hotel.Id, default)));
     }
 
+    [Fact]
+    public async Task Record_history_of_a_contract_or_disaster_response_is_that_records_own()
+    {
+        await using var db = TestDbContextFactory.Create();
+        var dr = Seed.DisasterResponse(db);
+        var hotel = Seed.Hotel(db);
+        var contract = Seed.Contract(db, dr, hotel, contractId: 7);
+        Seed.Contract(db, dr, hotel, contractId: 8);
+        contract.Notes = "Late arrival";
+        dr.Name = "Renamed";
+        await db.SaveChangesAsync();
+        var controller = new RecordHistoryController(db);
+
+        var contractHistory = ValueOf(await controller.GetContract(contract.Id, default));
+        Assert.All(contractHistory, e => Assert.Equal(("Contract", contract.Id), (e.EntityName, e.EntityId)));
+        Assert.Contains(contractHistory, e => e.ChangeType == "Modified" && e.NewValue == "Late arrival");
+        var drHistory = ValueOf(await controller.GetDisasterResponse(dr.Id, default));
+        Assert.All(drHistory, e => Assert.Equal(("DisasterResponse", dr.Id), (e.EntityName, e.EntityId)));
+        Assert.Contains(drHistory, e => e.ChangeType == "Modified" && e.NewValue == "Renamed");
+
+        Assert.Equal(404, StatusOf(await controller.GetDisasterResponse(dr.Id + 100, default)));
+        contract.IsHidden = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(404, StatusOf(await controller.GetContract(contract.Id, default)));
+    }
+
+    [Theory]
+    [InlineData(nameof(RecordHistoryController.GetContract))]
+    [InlineData(nameof(RecordHistoryController.GetDisasterResponse))]
+    public async Task Contract_and_disaster_response_history_is_admin_only(string action)
+    {
+        await PolicyAssert.Forbids(AppRole.FullAccess, typeof(RecordHistoryController), action);
+        await PolicyAssert.Forbids(AppRole.Viewer, typeof(RecordHistoryController), action);
+    }
+
     [Theory]
     [InlineData(1, 1, true)]
     [InlineData(1, 0, false)]

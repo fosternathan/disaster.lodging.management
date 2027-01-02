@@ -22,7 +22,7 @@ import {
   makeStyles,
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
-import { RecordHistoryButton } from '../history/RecordHistoryButton';
+import { ActivityTab } from '../history/ActivityTab';
 import { useHotels } from '../hotels/hotels.api';
 import { useContracts } from '../contracts/contracts.api';
 import { useLodgingRequests } from './lodgingRequests.api';
@@ -94,7 +94,7 @@ interface HotelRow {
   contactEmail: string;
 }
 
-export type LodgingRequestEditTab = 'general' | 'client' | 'supporting' | 'contracts' | 'hotel';
+export type LodgingRequestEditTab = 'general' | 'client' | 'supporting' | 'contracts' | 'hotel' | 'activity';
 
 interface LodgingRequestEditDialogProps {
   /** Shown at the top of the dialog, e.g. the 'record was changed' banner. */
@@ -315,6 +315,7 @@ export function LodgingRequestEditDialog({ notice, target, open, onOpenChange, i
               {!isStaff && <Tab value="supporting">Supporting Info</Tab>}
               <Tab value="contracts">{tabLabel('Contracts', contracts ? relatedContracts.length : undefined)}</Tab>
               <Tab value="hotel">{tabLabel('Hotels', hotels && contracts ? assignedHotels.length : undefined)}</Tab>
+              {!isDraft && <Tab value="activity">Activity</Tab>}
             </TabList>
 
             {selectedTab === 'general' && (
@@ -378,6 +379,8 @@ export function LodgingRequestEditDialog({ notice, target, open, onOpenChange, i
               </div>
             )}
 
+            {selectedTab === 'activity' && !isDraft && <ActivityTab type="lodging-request" id={target.id} />}
+
             {selectedTab === 'hotel' && (
               <div className={styles.tabPanel}>
                 <DataTable
@@ -415,7 +418,6 @@ export function LodgingRequestEditDialog({ notice, target, open, onOpenChange, i
             <div className={styles.footerInfo}>
               {!isDraft && <Caption1>Created: {target.createdBy} {new Date(target.createdAtUtc).toLocaleString()}</Caption1>}
               {!isDraft && <Caption1>Modified: {target.modifiedBy} {new Date(target.modifiedAtUtc).toLocaleString()}</Caption1>}
-              {!isDraft && <RecordHistoryButton type="lodging-request" id={target.id} title="Lodging request history" />}
             </div>
             <DialogTrigger disableButtonEnhancement>
               <Button appearance="secondary">Cancel</Button>

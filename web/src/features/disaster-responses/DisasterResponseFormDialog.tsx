@@ -23,6 +23,7 @@ import {
 } from '@fluentui/react-components';
 import { ThemedDialogTitle } from '../../components/ThemedDialogTitle';
 import { RecordStamp, type Stamped } from '../history/RecordStamp';
+import { ActivityTab } from '../history/ActivityTab';
 import { DataTable } from '../../components/DataTable';
 import {
   CLIENT_STATUS_LABELS,
@@ -58,7 +59,7 @@ const useStyles = makeStyles({
   tabPanel: { display: 'flex', flexDirection: 'column', gap: '20px', paddingTop: '8px' },
 });
 
-export type DisasterResponseFormTab = 'details' | 'users' | 'clients' | 'contracts' | 'hotels' | 'lodgingRequests';
+export type DisasterResponseFormTab = 'details' | 'users' | 'clients' | 'contracts' | 'hotels' | 'lodgingRequests' | 'activity';
 
 export const EMPTY_DISASTER_RESPONSE_FORM: UpsertDisasterResponse = {
   name: '',
@@ -279,6 +280,7 @@ export function DisasterResponseFormDialog({
               {showRelatedTabs && <Tab value="contracts">{tabLabel('Contracts', contracts?.length)}</Tab>}
               {showRelatedTabs && <Tab value="hotels">{tabLabel('Hotels', hotelRows?.length)}</Tab>}
               {showRelatedTabs && <Tab value="lodgingRequests">{tabLabel('Lodging Requests', lodgingRequests?.length)}</Tab>}
+              {showRelatedTabs && <Tab value="activity">Activity</Tab>}
             </TabList>
 
             {selectedTab === 'details' && (
@@ -381,6 +383,8 @@ export function DisasterResponseFormDialog({
                 )}
               </div>
             )}
+
+            {selectedTab === 'activity' && showRelatedTabs && disasterResponseId && <ActivityTab type="disaster-response" id={disasterResponseId} />}
 
             {selectedTab === 'lodgingRequests' && showRelatedTabs && (
               <div className={styles.tabPanel}>

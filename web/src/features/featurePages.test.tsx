@@ -319,12 +319,12 @@ describe('Lodging Requests screen', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Lodging Request 789-25C-Smith-01')
   })
 
-  it('uses the same General layout as the new request screen, plus the Contracts and Hotels tabs', () => {
+  it('uses the same General layout as the new request screen, plus the Contracts, Hotels and Activity tabs', () => {
     renderPage(<LodgingRequestsListPage />, { state: { editId: 4, fromLabel: 'Clients' } })
     const dialog = screen.getByRole('dialog')
 
-    expect(within(dialog).getAllByRole('tab')).toHaveLength(5)
-    for (const name of [/^General/, /^Client Info/, /^Supporting Info/, /^Contracts/, /^Hotels/]) expect(within(dialog).getByRole('tab', { name })).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('tab')).toHaveLength(6)
+    for (const name of [/^General/, /^Client Info/, /^Supporting Info/, /^Contracts/, /^Hotels/, /^Activity/]) expect(within(dialog).getByRole('tab', { name })).toBeInTheDocument()
     const idBox = within(dialog).getByRole('textbox', { name: /Request Id/ })
     expect(within(dialog).getByRole('radio', { name: 'Staff' }).compareDocumentPosition(idBox)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(within(dialog).getByRole('textbox', { name: /Requestor Email/ })).toHaveValue('a@b.org')
