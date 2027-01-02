@@ -148,8 +148,10 @@ public record UpdateContractAmendmentDto(string ChangeDescription, DateOnly Star
 
 /// <summary>Admin-only (UC-3): builds the e-signature envelope and sends it.</summary>
 
-/// <summary>Admin-only: creates the contract's document in the signing tool from a template (the Settings default when omitted).</summary>
-public record CreateSigningDocumentDto(string? TemplateId, string? Notes = null);
+/// <summary>Admin-only: creates the contract's document in the signing tool. With no template given, the one set up for this kind of contract is used.</summary>
+/// <param name="TemplateId">A template by the signing tool's own id, whether or not it is set up in the app.</param>
+/// <param name="ContractTemplateId">One of the templates set up on the Settings page; wins over <paramref name="TemplateId"/>.</param>
+public record CreateSigningDocumentDto(string? TemplateId, string? Notes = null, int? ContractTemplateId = null);
 
 /// <summary>Result of checking the signing tool: contracts looked up, skipped (no document yet, or already completed), and failed.</summary>
 public record RefreshSigningStatusResultDto(int Checked, int Skipped, int Failed);
@@ -161,7 +163,7 @@ public record SigningTemplateDto(string Id, string Name);
 /// <param name="Role">The recipient role that owns the field, if any.</param>
 /// <param name="Fillable">False when only the signer completes it, or the template gives the app no way to fill it.</param>
 /// <param name="Options">The values a drop-down or radio group accepts.</param>
-/// <param name="AppValue">The app value that fills it, by name or by the Field Mapping setting; null when nothing does.</param>
+/// <param name="AppValue">The app value that fills it by name; null when nothing does, so it has to be mapped.</param>
 public record SigningTemplateFieldDto(string Name, string Type, string? Role, bool Fillable, bool HasDefault, List<string>? Options, string? AppValue);
 
 /// <summary>A signing tool the app can use, and what is still missing before it can create contract documents.</summary>

@@ -34,7 +34,7 @@ public class PandaDocSigningProviderTests
 
     private sealed class FixedSettings(string apiKey = "key-123") : IDocumentSigningSettings
     {
-        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings(apiKey, "tpl", "amend-tpl", "Hotel"));
+        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings(apiKey, "Hotel"));
     }
 
     private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -259,21 +259,20 @@ public class DocumentSigningSettingsTests
     }
 
     [Fact]
-    public async Task Templates_and_role_are_read_from_settings_and_the_api_key_from_configuration_with_the_role_defaulting_to_Hotel()
+    public async Task The_api_key_is_read_from_configuration_and_the_role_defaults_to_Hotel()
     {
         var config = TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, " k "));
 
-        var settings = await (await Reader(config,
-            (AppSettingKeys.DocumentSigningContractTemplateId, "tpl"),
-            (AppSettingKeys.DocumentSigningAmendmentTemplateId, "amend-tpl"))).GetAsync(default);
-
-        Assert.Equal(new DocumentSigningSettings("k", "tpl", "amend-tpl", "Hotel"), settings);
+        Assert.Equal(new DocumentSigningSettings("k", "Hotel"), await (await Reader(config)).GetAsync(default));
     }
 
-    [Fact]
-    public async Task A_placeholder_api_key_is_read_as_not_set()
+    [Theory]
+    [InlineData(AppSecrets.Placeholder)]
+    [InlineData("changeMe")]
+    [InlineData(" ChangeMe ")]
+    public async Task A_placeholder_api_key_is_read_as_not_set(string placeholder)
     {
-        var config = TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, AppSecrets.Placeholder));
+        var config = TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, placeholder));
 
         Assert.Equal(string.Empty, (await (await Reader(config)).GetAsync(default)).ApiKey);
     }
@@ -284,17 +283,6 @@ public class DocumentSigningSettingsTests
         var settings = await (await Reader(TestConfiguration.Of(), (AppSettingKeys.DocumentSigningRecipientRole, "Vendor"))).GetAsync(default);
 
         Assert.Equal("Vendor", settings.RecipientRole);
-    }
-
-    [Fact]
-    public void The_api_key_is_configuration_and_the_templates_and_role_are_settings()
-    {
-        var keys = AppSettingKeys.Known.Select(k => k.Key).ToList();
-
-        Assert.DoesNotContain("DocumentSigningApiKey", keys);
-        Assert.Contains(AppSettingKeys.DocumentSigningContractTemplateId, keys);
-        Assert.Contains(AppSettingKeys.DocumentSigningAmendmentTemplateId, keys);
-        Assert.Contains(AppSettingKeys.DocumentSigningRecipientRole, keys);
     }
 }
 
@@ -312,7 +300,7 @@ public class ContractSigningDocumentTests
         public CreateSigningDocumentRequest? Created { get; private set; }
         public SigningTemplateDetails? Template { get; set; }
 
-        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings("k", ContractTemplateId, AmendmentTemplateId, "Hotel"));
+        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings("k", "Hotel"));
 
         public Task<IReadOnlyList<SigningTemplate>> ListTemplatesAsync(CancellationToken ct) =>
             Failure is null ? Task.FromResult<IReadOnlyList<SigningTemplate>>([new("t1", "Template")]) : throw Failure;
@@ -334,8 +322,11 @@ public class ContractSigningDocumentTests
         }
     }
 
-    private static ContractSigningController Controller(ApplicationDbContext db, FakeSigning? signing, AppRole role = AppRole.Admin) =>
-        new(db, new TestCurrentUser(role), NullLogger<ContractSigningController>.Instance, SigningTools.Of(signing), signing);
+    private static ContractSigningController Controller(ApplicationDbContext db, FakeSigning? signing, AppRole role = AppRole.Admin)
+    {
+        if (signing is not null && !db.ContractTemplates.Any()) SigningSeed.Templates(db, signing.Name, signing.ContractTemplateId, signing.AmendmentTemplateId);
+        return new(db, new TestCurrentUser(role), NullLogger<ContractSigningController>.Instance, SigningTools.Of(signing), signing);
+    }
 
     private sealed class NullStorage : IDocumentStorageService
     {
@@ -434,7 +425,7 @@ public class ContractSigningDocumentTests
         var result = await Controller(db, new FakeSigning { ContractTemplateId = "" }).CreateSigningDocument(contract.Id, null, default);
 
         Assert.Equal(400, StatusOf(result));
-        Assert.Equal("The Document Signing contract template has not been set.", MessageOf(result));
+        Assert.Equal("No FakeSign template is set up for a new contract. Add one under Signing Provider on the Settings page.", MessageOf(result));
         Assert.Null((await db.Contracts.SingleAsync()).EnvelopeId);
     }
 
@@ -465,7 +456,7 @@ public class ContractSigningDocumentTests
         var result = await Controller(db, new FakeSigning { AmendmentTemplateId = "" }).CreateSigningDocument(amendment.Id, null, default);
 
         Assert.Equal(400, StatusOf(result));
-        Assert.Equal("The Document Signing amendment template has not been set.", MessageOf(result));
+        Assert.Equal("No FakeSign template is set up for a modification. Add one under Signing Provider on the Settings page.", MessageOf(result));
     }
 
     [Fact]
@@ -539,7 +530,7 @@ public class ContractSigningDocumentTests
     public async Task The_signing_endpoints_are_admin_only_and_map_provider_failures_to_bad_gateway()
     {
         var signing = new FakeSigning();
-        var admin = new SigningController(SigningTools.Of(signing), signing, Microsoft.Extensions.Logging.Abstractions.NullLogger<SigningController>.Instance);
+        var admin = new SigningController(SigningTools.Of(signing), TestDbContextFactory.Create(), Microsoft.Extensions.Logging.Abstractions.NullLogger<SigningController>.Instance);
 
         await PolicyAssert.Forbids(AppRole.FullAccess, typeof(SigningController), nameof(SigningController.GetTemplates));
         await PolicyAssert.Forbids(AppRole.FullAccess, typeof(SigningController), nameof(SigningController.GetDocuments));
@@ -598,6 +589,7 @@ public class SigningDocumentWarningsTests
         var dr = Seed.DisasterResponse(db);
         var contract = SigningSeed.ContractWithRequest(db, dr, Seed.Hotel(db)); // the hotel has no contact email
         var signing = new ThrowingDetails { Template = new SigningTemplateDetails("t", "T", ["Hotel"], ["Missing.Token"], []) };
+        SigningSeed.Templates(db, signing.Name, "t", "a");
         var controller = new ContractSigningController(db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, SigningTools.Of(signing), signing);
 
         var result = ValueOf(await controller.CreateSigningDocument(contract.Id, null, default));
@@ -614,6 +606,7 @@ public class SigningDocumentWarningsTests
         await using var db = TestDbContextFactory.Create();
         var contract = SigningSeed.ContractWithRequest(db, Seed.DisasterResponse(db), Seed.Hotel(db));
         var signing = new ThrowingDetails();
+        SigningSeed.Templates(db, signing.Name, "t", "a");
         var controller = new ContractSigningController(db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, SigningTools.Of(signing), signing);
 
         Assert.Equal("doc-1", ValueOf(await controller.CreateSigningDocument(contract.Id, null, default)).Id);
@@ -632,7 +625,7 @@ public class SigningDocumentWarningsTests
         public string? Archived { get; private set; }
         public Task ArchiveDocumentAsync(string documentId, CancellationToken ct = default) { if (ArchiveFailure is not null) throw ArchiveFailure; Archived = documentId; return Task.CompletedTask; }
         public Exception? ArchiveFailure { get; set; }
-        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings("k", "t", "a", "Hotel"));
+        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings("k", "Hotel"));
         public Task<IReadOnlyList<SigningTemplate>> ListTemplatesAsync(CancellationToken ct) => throw new NotSupportedException();
         public SigningTemplateDetails? Template { get; set; }
         public Task<SigningTemplateDetails> GetTemplateDetailsAsync(string templateId, CancellationToken ct) =>
@@ -677,7 +670,7 @@ public class TemplateFillingTests
         public string? Archived { get; private set; }
         public Task ArchiveDocumentAsync(string documentId, CancellationToken ct = default) { if (ArchiveFailure is not null) throw ArchiveFailure; Archived = documentId; return Task.CompletedTask; }
         public Exception? ArchiveFailure { get; set; }
-        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings("k", "c", "a", "Hotel"));
+        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct) => Task.FromResult(new DocumentSigningSettings("k", "Hotel"));
         public Task<IReadOnlyList<SigningTemplate>> ListTemplatesAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<SigningTemplateDetails> GetTemplateDetailsAsync(string templateId, CancellationToken ct) =>
             Template is null ? throw new DocumentSigningException("n/a") : Task.FromResult(Template);
@@ -706,6 +699,7 @@ public class TemplateFillingTests
         {
             Template = new SigningTemplateDetails("t", "T", ["Hotel"], ["Hotel Name", "Start Date"], ["Rooms Single Count", "Signature"]),
         };
+        SigningSeed.Templates(db, signing.Name, "t", "a");
         var controller = new ContractSigningController(db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, SigningTools.Of(signing), signing);
 
         ValueOf(await controller.CreateSigningDocument(contract.Id, null, default));
@@ -727,6 +721,7 @@ public class TemplateFillingTests
         SigningSeed.ContractWithRequest(db, dr, hotel, contractId: 1, version: 0, singleRooms: 5);
         var amendment = SigningSeed.ContractWithRequest(db, dr, hotel, contractId: 1, version: 1, singleRooms: 3, action: LodgingRequestActionType.Cancellation);
         var signing = new Recording();
+        SigningSeed.Templates(db, signing.Name, "t", "a");
         var controller = new ContractSigningController(db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, SigningTools.Of(signing), signing);
 
         ValueOf(await controller.CreateSigningDocument(amendment.Id, null, default));
@@ -740,6 +735,7 @@ public class TemplateFillingTests
         await using var db = TestDbContextFactory.Create();
         var contract = SigningSeed.ContractWithRequest(db, Seed.DisasterResponse(db), Seed.Hotel(db));
         var signing = new Recording();
+        SigningSeed.Templates(db, signing.Name, "t", "a");
         var controller = new ContractSigningController(db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, SigningTools.Of(signing), signing);
 
         ValueOf(await controller.CreateSigningDocument(contract.Id, null, default));
@@ -1254,6 +1250,21 @@ public class TaxAndWeeksTokenTests
 /// <summary>A contract as signing needs it: with a hotel and a lodging request assigned.</summary>
 internal static class SigningSeed
 {
+    /// <summary>A tool's template for new contracts and its one for any amendment; an empty id adds none.</summary>
+    public static void Templates(ApplicationDbContext db, string provider, string newTemplateId, string amendmentTemplateId = "", string fieldMapping = "")
+    {
+        if (newTemplateId.Length > 0) Template(db, provider, newTemplateId, ContractTemplateUse.New, fieldMapping);
+        if (amendmentTemplateId.Length > 0) Template(db, provider, amendmentTemplateId, ContractTemplateUse.Amendment, fieldMapping);
+    }
+
+    public static ContractTemplate Template(ApplicationDbContext db, string provider, string templateId, string usedFor, string fieldMapping = "")
+    {
+        var template = new ContractTemplate { Provider = provider, TemplateId = templateId, TemplateName = templateId, UsedFor = usedFor, FieldMapping = fieldMapping };
+        db.ContractTemplates.Add(template);
+        db.SaveChanges();
+        return template;
+    }
+
     public static Contract ContractWithRequest(ApplicationDbContext db, DisasterResponse dr, Hotel hotel, int contractId = 1, int version = 0,
         int singleRooms = 3, int doubleRooms = 0, ContractStatus status = ContractStatus.Draft, DateOnly? start = null, DateOnly? end = null, bool withRequest = true,
         string action = LodgingRequestActionType.New)
@@ -1279,7 +1290,7 @@ public class SigningRequiresHotelAndRequestTests
         public string? Archived { get; private set; }
         public Task ArchiveDocumentAsync(string documentId, CancellationToken ct = default) { if (ArchiveFailure is not null) throw ArchiveFailure; Archived = documentId; return Task.CompletedTask; }
         public Exception? ArchiveFailure { get; set; }
-        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct = default) => Task.FromResult(new DocumentSigningSettings("k", "t", "a", "Hotel"));
+        public Task<DocumentSigningSettings> GetAsync(CancellationToken ct = default) => Task.FromResult(new DocumentSigningSettings("k", "Hotel"));
         public Task<IReadOnlyList<SigningTemplate>> ListTemplatesAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<SigningTemplateDetails> GetTemplateDetailsAsync(string templateId, CancellationToken ct = default) => throw new DocumentSigningException("n/a");
         public Task<IReadOnlyList<SigningDocument>> ListDocumentsAsync(string? search = null, CancellationToken ct = default) => throw new NotSupportedException();
@@ -1294,6 +1305,7 @@ public class SigningRequiresHotelAndRequestTests
         await using var db = TestDbContextFactory.Create();
         var contract = SigningSeed.ContractWithRequest(db, Seed.DisasterResponse(db), Seed.Hotel(db), withRequest: false);
         var f = new Fake();
+        SigningSeed.Templates(db, f.Name, "t", "a");
         var controller = new ContractSigningController(db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, SigningTools.Of(f), f);
 
         var result = await controller.CreateSigningDocument(contract.Id, null, default);
@@ -1308,6 +1320,7 @@ public class SigningRequiresHotelAndRequestTests
         await using var db = TestDbContextFactory.Create();
         var contract = SigningSeed.ContractWithRequest(db, Seed.DisasterResponse(db), Seed.Hotel(db));
         var f = new Fake();
+        SigningSeed.Templates(db, f.Name, "t", "a");
         var controller = new ContractSigningController(db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, SigningTools.Of(f), f);
 
         var result = await controller.CreateSigningDocument(contract.Id, null, default);

@@ -4,13 +4,15 @@ import { FluentProvider, webLightTheme } from '@fluentui/react-components'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Contract, ContractAmendment, LodgingRequest } from '../../api/types'
 
-const { updateAmendment, previewAmendment, previewRequestId } = vi.hoisted(() => ({
+const { updateAmendment, previewAmendment, previewRequestId, signingTemplates } = vi.hoisted(() => ({
+  signingTemplates: { data: undefined as unknown, isLoading: false, isError: false, error: null as unknown },
   updateAmendment: { mutate: vi.fn(), isPending: false, isError: false, error: null as unknown },
   previewAmendment: { mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null as unknown },
   previewRequestId: { mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null as unknown },
 }))
 
 vi.mock('./contracts.api', () => ({
+  useContractSigningTemplates: () => signingTemplates,
   useUpdateContractAmendment: () => updateAmendment,
   usePreviewContractAmendment: () => previewAmendment,
   usePreviewAmendmentRequestId: () => previewRequestId,
@@ -37,17 +39,51 @@ describe('contract dialogs', () => {
   })
   afterEach(() => cleanup())
 
+  const template = (id: number, templateName: string, usedFor: string) => ({ id, provider: 'PandaDoc', templateId: `t${id}`, templateName, usedFor, description: null, fieldMappings: [] })
+  const withTemplates = (suggestedId: number | null, templates = [template(1, 'Standard', 'New'), template(2, 'Cancel form', 'Cancellation')]) => {
+    signingTemplates.data = { provider: 'PandaDoc', usedFor: 'Cancellation', suggestedId, templates }
+  }
+  const renderGenerate = (onGenerate = vi.fn()) => {
+    wrap(<GenerateSigningDocumentDialog target={{ id: 5, label: '42-1' }} isPending={false} onClose={vi.fn()} onGenerate={onGenerate} />)
+    return { user: userEvent.setup(), onGenerate }
+  }
+
+  it('GenerateSigningDocumentDialog starts on the template that fits and lets another be chosen', async () => {
+    withTemplates(2)
+    const { user, onGenerate } = renderGenerate()
+    expect(screen.getByRole('combobox', { name: /Template/ })).toHaveValue('Cancel form (Cancellation)')
+
+    await user.click(screen.getByRole('combobox', { name: /Template/ }))
+    await user.click(screen.getByRole('option', { name: 'Standard (New contract)' }))
+    await user.click(screen.getByRole('button', { name: 'Generate' }))
+
+    expect(onGenerate).toHaveBeenCalledWith(undefined, 1)
+  })
+
+  it('GenerateSigningDocumentDialog waits for a choice when several templates fit, and says when none are set up', () => {
+    withTemplates(null)
+    renderGenerate()
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled()
+    cleanup()
+
+    withTemplates(null, [])
+    renderGenerate()
+    expect(screen.getByText(/No PandaDoc templates are set up/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled()
+  })
+
   it('GenerateSigningDocumentDialog sends trimmed notes, or undefined when empty', async () => {
+    withTemplates(1)
     const user = userEvent.setup()
     const onGenerate = vi.fn()
     wrap(<GenerateSigningDocumentDialog target={{ id: 5, label: '42-1' }} isPending={false} onClose={vi.fn()} onGenerate={onGenerate} />)
 
     await user.click(screen.getByRole('button', { name: 'Generate' }))
-    expect(onGenerate).toHaveBeenLastCalledWith(undefined)
+    expect(onGenerate).toHaveBeenLastCalledWith(undefined, 1)
 
-    await user.type(screen.getByRole('textbox'), '  late arrival  ')
+    await user.type(screen.getByRole('textbox', { name: 'Additional notes' }), '  late arrival  ')
     await user.click(screen.getByRole('button', { name: 'Generate' }))
-    expect(onGenerate).toHaveBeenLastCalledWith('late arrival')
+    expect(onGenerate).toHaveBeenLastCalledWith('late arrival', 1)
   })
 
   it('RemoveSigningDocumentDialog confirms, and disables the button while pending', async () => {

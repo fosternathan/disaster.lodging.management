@@ -40,6 +40,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<ContractLink> ContractLinks => Set<ContractLink>();
     public DbSet<ContractLodgingRequest> ContractLodgingRequests => Set<ContractLodgingRequest>();
     public DbSet<ContractTax> ContractTaxes => Set<ContractTax>();
+    public DbSet<ContractTemplate> ContractTemplates => Set<ContractTemplate>();
     public DbSet<LodgingRequest> LodgingRequests => Set<LodgingRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

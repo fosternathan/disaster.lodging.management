@@ -21,15 +21,24 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// <summary>A new, fully migrated database with the built-in lookup values seeded, the way the API leaves it at startup.</summary>
     public async Task<ApplicationDbContext> CreateDatabaseAsync(AppRole role = AppRole.Admin)
     {
-        var connectionString = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(_container.GetConnectionString())
-        {
-            InitialCatalog = "t" + Guid.NewGuid().ToString("N"),
-        }.ConnectionString;
-        var db = NewContext(connectionString, role);
+        var db = NewContext(NewDatabase(), role);
         await db.Database.MigrateAsync();
         await LookupSeeder.EnsureDefaultsAsync(db);
         return db;
     }
+
+    /// <summary>A new database migrated only as far as the named migration, for testing what a later one does to existing rows.</summary>
+    public async Task<ApplicationDbContext> CreateDatabaseAtAsync(string migration)
+    {
+        var db = NewContext(NewDatabase(), AppRole.Admin);
+        await db.Database.MigrateAsync(migration);
+        return db;
+    }
+
+    private string NewDatabase() => new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(_container.GetConnectionString())
+    {
+        InitialCatalog = "t" + Guid.NewGuid().ToString("N"),
+    }.ConnectionString;
 
     /// <summary>A second context on the same database, for racing two editors.</summary>
     public static ApplicationDbContext Another(ApplicationDbContext db, AppRole role = AppRole.Admin) =>

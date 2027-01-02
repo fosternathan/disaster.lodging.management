@@ -8,7 +8,7 @@ namespace LodgingOps.Domain.Secrets;
 /// </summary>
 public static class AppSecrets
 {
-    /// <summary>The value the secrets script creates before a real one is set. Treated as "not configured".</summary>
+    /// <summary>The value the secrets script creates before a real one is set. Treated as "not configured", also when typed as changeMe or ChangeMe.</summary>
     public const string Placeholder = "CHANGE-ME";
 
     // Configuration keys.
@@ -59,5 +59,8 @@ public static class AppSecrets
 
     /// <summary>The value if it is a real one; empty for a missing, blank or still-placeholder value.</summary>
     public static string Usable(string? value) =>
-        string.IsNullOrWhiteSpace(value) || string.Equals(value.Trim(), Placeholder, StringComparison.Ordinal) ? string.Empty : value.Trim();
+        string.IsNullOrWhiteSpace(value) || IsPlaceholder(value) ? string.Empty : value.Trim();
+
+    private static bool IsPlaceholder(string value) =>
+        string.Equals(value.Trim().Replace("-", ""), Placeholder.Replace("-", ""), StringComparison.OrdinalIgnoreCase);
 }

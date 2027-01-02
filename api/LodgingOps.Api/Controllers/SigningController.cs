@@ -5,6 +5,7 @@ using LodgingOps.Application.Dtos;
 using LodgingOps.Application.Mapping;
 using LodgingOps.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace LodgingOps.Api.Controllers;
 
@@ -18,13 +19,13 @@ namespace LodgingOps.Api.Controllers;
 public class SigningController : ControllerBase
 {
     private readonly IDocumentSigningProviders _signing;
-    private readonly IDocumentSigningSettings _settings;
+    private readonly IApplicationDbContext _db;
     private readonly ILogger<SigningController> _logger;
 
-    public SigningController(IDocumentSigningProviders signing, IDocumentSigningSettings settings, ILogger<SigningController> logger)
+    public SigningController(IDocumentSigningProviders signing, IApplicationDbContext db, ILogger<SigningController> logger)
     {
         _signing = signing;
-        _settings = settings;
+        _db = db;
         _logger = logger;
     }
 
@@ -40,10 +41,10 @@ public class SigningController : ControllerBase
             foreach (var name in SigningProviders.All)
             {
                 if (_signing.Find(name) is not { } tool) continue;
-                var settings = await _settings.GetForAsync(name, ct);
+                var uses = await _db.ContractTemplates.AsNoTracking().Where(t => t.Provider == name).Select(t => t.UsedFor).ToListAsync(ct);
                 var missing = (await tool.MissingCredentialsAsync(ct)).ToList();
-                if (settings.ContractTemplateId.Length == 0) missing.Add($"{name} Contract Template setting");
-                if (settings.AmendmentTemplateId.Length == 0) missing.Add($"{name} Amendment Template setting");
+                if (!uses.Contains(ContractTemplateUse.New)) missing.Add($"{name} template for a new contract");
+                if (uses.All(u => u == ContractTemplateUse.New)) missing.Add($"{name} template for amendments");
                 result.Add(new SigningProviderDto(name, name == active, missing.Count == 0, missing));
             }
             return result;
@@ -54,10 +55,10 @@ public class SigningController : ControllerBase
         }
     }
 
-    /// <summary>The names of the app's values: what a template field can be named after, or mapped to in a Field Mapping setting.</summary>
+    /// <summary>The app values a template field can be mapped to, grouped by where they come from. A field named after one is filled without mapping.</summary>
     [HttpGet("values")]
     [Authorize(Policy = Policies.Admin)]
-    public ActionResult<List<string>> GetValues() => ContractSigningTokens.ValueNames.Order(StringComparer.OrdinalIgnoreCase).ToList();
+    public ActionResult<List<SigningValueDto>> GetValues() => SigningValueCatalog.All.Select(v => new SigningValueDto(v.Name, v.Label, v.Group)).ToList();
 
     [HttpGet("templates")]
     [Authorize(Policy = Policies.Admin)]
@@ -91,7 +92,7 @@ public class SigningController : ControllerBase
         }
     }
 
-    /// <summary>Every token and field on a template, with the app value that fills each one.</summary>
+    /// <summary>Every token and field on a template, with the app value that fills each one by its name alone (a template's own mapping is not applied).</summary>
     [HttpGet("templates/{templateId}/fields")]
     [Authorize(Policy = Policies.Admin)]
     public async Task<ActionResult<List<SigningTemplateFieldDto>>> GetTemplateFields(string templateId, [FromQuery] string? provider, CancellationToken ct)
@@ -101,9 +102,8 @@ public class SigningController : ControllerBase
         {
             var tool = await ToolAsync(provider, ct);
             var fields = (await tool.GetTemplateDetailsAsync(templateId, ct)).FieldDetails ?? [];
-            var mapping = (await _settings.GetForAsync(tool.Name, ct)).FieldMapping;
             // Filling a template with each value's own name shows which value lands where, by the same rules as a real document.
-            var names = SigningFieldMapping.Apply(ContractSigningTokens.ValueNames.ToDictionary(n => n), mapping);
+            var names = ContractSigningTokens.ValueNames.ToDictionary(n => n);
             var filledBy = SigningValueMatcher.Match(fields.Where(f => f.Fillable).Select(f => f.Name), names);
             return fields.Select(f => new SigningTemplateFieldDto(f.Name, f.Type, f.Role, f.Fillable, f.HasDefault, f.Options?.ToList(),
                 f.Fillable ? filledBy.GetValueOrDefault(f.Name) : null)).ToList();

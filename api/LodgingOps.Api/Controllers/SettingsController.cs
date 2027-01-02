@@ -59,8 +59,6 @@ public class SettingsController : ControllerBase
                 return BadRequest($"Signing Provider must be one of: {string.Join(", ", SigningProviders.All)}.");
             value = provider;
         }
-        if (entity.Key is AppSettingKeys.PandaDocFieldMapping or AppSettingKeys.DocuSignFieldMapping && SigningFieldMapping.Validate(value) is { } problem)
-            return BadRequest($"{AppSettingKeys.DisplayNameFor(entity.Key)}: {problem}");
 
         // Secrets are encrypted before they are stored; everything else is saved as typed.
         entity.Value = AppSettingKeys.IsSecret(entity.Key) && _secrets is not null ? _secrets.Protect(value) : value;

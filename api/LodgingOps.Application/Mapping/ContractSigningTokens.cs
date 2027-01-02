@@ -37,12 +37,17 @@ public static class ContractSigningTokens
             ["Contract.PaymentMethod"] = c.PaymentMethod.ToString(),
             // Notes are rich text (HTML) in the app; the signing document needs plain text, not tags like <p>.
             ["Contract.Notes"] = HtmlText.FromRichText(c.Notes),
+            ["Contract.PoNumber"] = c.DirectBillPoNumber ?? string.Empty,
+            ["Contract.ConfirmationNumber"] = c.ConfirmationNumber ?? string.Empty,
             ["DisasterResponse.Number"] = c.DisasterResponse?.DroNumber ?? string.Empty,
             ["DisasterResponse.Name"] = c.DisasterResponse?.Name ?? string.Empty,
             ["Hotel.Name"] = hotel?.Name ?? string.Empty,
             ["Hotel.AddressLine1"] = hotel?.AddressLine1 ?? string.Empty,
             ["Hotel.AddressLine2"] = hotel?.AddressLine2 ?? string.Empty,
             ["Hotel.CityStateZip"] = cityLine,
+            ["Hotel.City"] = hotel?.City ?? string.Empty,
+            ["Hotel.State"] = hotel?.StateCode ?? string.Empty,
+            ["Hotel.ZipCode"] = hotel?.ZipCode ?? string.Empty,
             ["Hotel.ContactName"] = hotel?.ContactName ?? string.Empty,
             ["Hotel.ContactEmail"] = hotel?.ContactEmail ?? string.Empty,
             ["Hotel.ContactPhone"] = hotel?.ContactPhone ?? string.Empty,
@@ -70,6 +75,14 @@ public static class ContractSigningTokens
         string RateIfUsed(int count, decimal rate) => count > 0 ? Money(rate) : Money(0);
         var address = string.Join(", ", new[] { hotel?.AddressLine1, hotel?.AddressLine2, cityLine }.Where(s => !string.IsNullOrWhiteSpace(s)));
         var latestRequest = LatestRequestId(c);
+        // The same request as RequestId. The part after the dot must stay unique: templates may use it alone (see SigningValueMatcher).
+        var request = LatestRequest(c);
+        values["LodgingRequest.RequestType"] = request?.ActionType ?? string.Empty;
+        values["LodgingRequest.RequestDate"] = request is null ? string.Empty : Date(request.RequestDate);
+        values["LodgingRequest.RequestorName"] = request?.RequestorName ?? string.Empty;
+        values["LodgingRequest.RequestorEmail"] = request?.RequestorEmail ?? string.Empty;
+        values["LodgingRequest.StaffRequestNumber"] = request?.StaffRequestNumber ?? string.Empty;
+        values["LodgingRequest.RequestNotes"] = HtmlText.FromRichText(request?.Notes);
         var direct = c.PaymentMethod == PaymentMethod.DirectBill;
 
         // The names the contract templates use, exactly as they spell them.
@@ -187,8 +200,10 @@ public static class ContractSigningTokens
     }
 
     /// <summary>The request id on this contract version: the newest lodging request attached to it (an amendment's own request for v1+).</summary>
-    public static string LatestRequestId(Contract c) =>
-        c.LodgingRequests.OrderByDescending(l => l.RequestDate).ThenByDescending(l => l.Id).FirstOrDefault()?.RequestId ?? string.Empty;
+    public static string LatestRequestId(Contract c) => LatestRequest(c)?.RequestId ?? string.Empty;
+
+    private static LodgingRequest? LatestRequest(Contract c) =>
+        c.LodgingRequests.OrderByDescending(l => l.RequestDate).ThenByDescending(l => l.Id).FirstOrDefault();
 
     /// <summary>The document name shown in the signing tool: "Contract for Emergency Disaster Lodging {Request Id}", with "Amendment" for an amendment.</summary>
     public static string DocumentName(Contract c) =>

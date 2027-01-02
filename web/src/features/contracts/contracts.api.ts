@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { GRID_REFRESH_INTERVAL_MS } from '../../app/queryClient';
-import type { Contract, ContractAmendment, ContractDocument, ContractLink, CreateContractAmendment, ReservationReport, SigningDocument, UpsertContract } from '../../api/types';
+import type { Contract, ContractAmendment, ContractDocument, ContractLink, ContractTemplateOptions, CreateContractAmendment, ReservationReport, SigningDocument, UpsertContract } from '../../api/types';
 
 const KEY = 'contracts';
 
@@ -243,14 +243,24 @@ export function useEmailReservationReport() {
 
 /**
  * Admin-only. Creates the contract's document in the signing tool (PandaDoc or DocuSign) from a template and adds an admin-only
- * link to it on the contract. Uses the default template from Settings unless `templateId` is given.
+ * link to it on the contract. Uses the template set up in Settings that fits the contract unless `contractTemplateId` is given.
  */
 export function useCreateSigningDocument() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ contractId, templateId, notes }: { contractId: number; templateId?: string; notes?: string }) =>
-      (await apiClient.post<SigningDocument>(`/contracts/${contractId}/signing-document`, { templateId, notes })).data,
+    mutationFn: async ({ contractId, contractTemplateId, notes }: { contractId: number; contractTemplateId?: number; notes?: string }) =>
+      (await apiClient.post<SigningDocument>(`/contracts/${contractId}/signing-document`, { contractTemplateId, notes })).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+/** Admin-only. The templates this contract's document can be created from, and the one that fits it. */
+export function useContractSigningTemplates(contractId: number | undefined) {
+  return useQuery({
+    queryKey: ['contractSigningTemplates', contractId],
+    enabled: contractId !== undefined,
+    staleTime: 0,
+    queryFn: async () => (await apiClient.get<ContractTemplateOptions>(`/contracts/${contractId}/signing-templates`)).data,
   });
 }
 

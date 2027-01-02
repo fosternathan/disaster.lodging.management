@@ -104,7 +104,7 @@ dotnet user-secrets set "MailboxImport:Password" "<password>" --project api/Lodg
 dotnet user-secrets set "DocumentSigning:ApiKey" "<pandadoc api key>" --project api/LodgingOps.Api
 ```
 
-The SMTP and mailbox-import settings are not on the Settings page either: they are kept in Key Vault (see [infra/README.md](../infra/README.md)), and locally they are set the same way under their `Email:` and `MailboxImport:` keys. Which signing tool is used, and each tool's templates, are on the [Settings](features/settings.md) page.
+The SMTP and mailbox-import settings are not on the Settings page either: they are kept in Key Vault (see [infra/README.md](../infra/README.md)), and locally they are set the same way under their `Email:` and `MailboxImport:` keys. Restart the API after changing one. Which signing tool is used, and each tool's templates, are on the [Settings](features/settings.md) page.
 
 ### DocuSign
 

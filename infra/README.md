@@ -256,6 +256,7 @@ or `production`):
 
 - It stops if the environment has no Key Vault yet (the environment has not been deployed).
 - It creates any missing secret with the placeholder `CHANGE-ME`, then prompts for each value. Press Enter to leave the placeholder.
+  A secret still holding it (`changeMe` and `ChangeMe` count too) is treated as not set up.
 - A secret that already holds a real value asks whether to keep it (the default) or replace it, so a rotated value is not reset.
 - It offers to restart the API so it loads the new values. The SQL admin password is generated if you press Enter on a placeholder,
   and is shown once so it can go into the GitHub secret `SQL_ADMIN_PASSWORD`.

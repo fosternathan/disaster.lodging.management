@@ -506,6 +506,59 @@ export interface RoomNumberHistoryEntry {
   changedAtUtc: string;
 }
 
+/** A template contract documents are created from. `id` is the app's own; `templateId` is the signing tool's. */
+export interface ContractTemplate {
+  id: number;
+  provider: string;
+  templateId: string;
+  templateName: string;
+  description: string | null;
+  usedFor: string;
+  fieldMappings: { field: string; value: string }[];
+}
+
+export type UpsertContractTemplate = Omit<ContractTemplate, 'id'>;
+
+/** The templates a contract's document can be created from. `suggestedId` is null when none fits, or several do. */
+export interface ContractTemplateOptions {
+  provider: string;
+  usedFor: string;
+  suggestedId: number | null;
+  templates: ContractTemplate[];
+}
+
+/** A signing tool and what it still needs before it can create documents. */
+export interface SigningProviderStatus {
+  name: string;
+  active: boolean;
+  ready: boolean;
+  missing: string[];
+}
+
+/** A template in the signing tool's own account. */
+export interface SigningTemplateItem {
+  id: string;
+  name: string;
+}
+
+/** A field or variable on a template; `appValue` is the app value that fills it by name. */
+export interface SigningTemplateField {
+  name: string;
+  type: string;
+  role: string | null;
+  fillable: boolean;
+  hasDefault: boolean;
+  options: string[] | null;
+  appValue: string | null;
+}
+
+/** An app value a template field can be mapped to. */
+export interface SigningValue {
+  name: string;
+  label: string;
+  group: string;
+}
+
 /** A document held by the signing tool (PandaDoc or DocuSign); `url` opens it in the tool's own web app. */
 export interface SigningDocument {
   id: string;

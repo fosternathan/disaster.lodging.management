@@ -24,6 +24,29 @@ public class SqlServerTests(SqlServerFixture sql)
     }
 
     [Fact]
+    public async Task The_old_template_settings_become_templates_and_come_back_on_a_rollback()
+    {
+        await using var db = await sql.CreateDatabaseAtAsync("AddContractSigningProvider");
+        foreach (var (key, value) in new[]
+        {
+            ("DocumentSigningContractTemplateId", " new-1 "), ("DocumentSigningAmendmentTemplateId", "amend-1"), ("PandaDocFieldMapping", "Lodging = Hotel.Name"),
+            ("DocuSignContractTemplateId", ""), ("DocumentSigningProvider", "PandaDoc"),
+        })
+            await db.Database.ExecuteSqlAsync($"INSERT INTO AppSettings ([Key], [Value], CreatedAtUtc, CreatedBy, ModifiedAtUtc, ModifiedBy) VALUES ({key}, {value}, SYSUTCDATETIME(), 't', SYSUTCDATETIME(), 't')");
+
+        await db.Database.MigrateAsync("AddContractTemplates");
+
+        var templates = await db.ContractTemplates.OrderBy(t => t.Id).Select(t => new { t.Provider, t.TemplateId, t.UsedFor, t.FieldMapping }).ToListAsync();
+        Assert.Equal([new { Provider = "PandaDoc", TemplateId = "new-1", UsedFor = "New", FieldMapping = "Lodging = Hotel.Name" },
+            new { Provider = "PandaDoc", TemplateId = "amend-1", UsedFor = "Amendment", FieldMapping = "Lodging = Hotel.Name" }], templates);
+        Assert.Equal(["DocumentSigningProvider"], await db.AppSettings.Select(s => s.Key).ToListAsync());
+
+        await db.Database.MigrateAsync("AddContractSigningProvider");
+
+        Assert.Equal(["amend-1", "new-1"], await db.AppSettings.Where(s => s.Key.EndsWith("TemplateId")).Select(s => s.Value).OrderBy(v => v).ToListAsync());
+    }
+
+    [Fact]
     public async Task The_built_in_lookup_values_are_seeded()
     {
         await using var db = await sql.CreateDatabaseAsync();

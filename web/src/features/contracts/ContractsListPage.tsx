@@ -868,9 +868,9 @@ export function ContractsListPage() {
         target={generatingDocument}
         isPending={createSigningDocument.isPending}
         onClose={() => setGeneratingDocument(null)}
-        onGenerate={(notes) =>
+        onGenerate={(notes, contractTemplateId) =>
           generatingDocument &&
-          createSigningDocument.mutate({ contractId: generatingDocument.id, notes }, { onSettled: () => setGeneratingDocument(null) })
+          createSigningDocument.mutate({ contractId: generatingDocument.id, notes, contractTemplateId }, { onSettled: () => setGeneratingDocument(null) })
         }
       />
 
