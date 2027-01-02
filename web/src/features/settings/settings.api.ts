@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import type { AppSetting } from '../../api/types';
+import { SIGNING_KEY } from './contractTemplates.api';
 import { WELCOME_MESSAGE_KEY } from '../welcome/welcome.api';
 
 const KEY = 'appSettings';
@@ -14,7 +15,7 @@ export function useAppSettings(enabled = true) {
   });
 }
 
-/** Saves several settings in order (used by the combined Email editor). */
+/** Saves several settings in order (used by the Signing Provider editor). */
 export function useUpdateAppSettings() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -23,6 +24,7 @@ export function useUpdateAppSettings() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: [KEY] });
+      queryClient.invalidateQueries({ queryKey: [SIGNING_KEY] });
       queryClient.invalidateQueries({ queryKey: ['auditLogs'] });
     },
   });

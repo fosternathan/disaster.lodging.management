@@ -73,7 +73,7 @@ public static class ServiceCollectionExtensions
     /// setting picks the one new documents use (<see cref="IDocumentSigningProviders"/>). To add a tool: write a library that
     /// implements the interface, name it in <c>SigningProviders</c>, give it settings, and register it here.
     /// </summary>
-    public static IServiceCollection AddLodgingOpsDocumentSigning(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddLodgingOpsDocumentSigning(this IServiceCollection services)
     {
         services.AddScoped<IDocumentSigningSettings, SettingsDocumentSigningSettings>();
         services.AddScoped<IDocumentSigningProviders, SettingsDocumentSigningProviders>();
@@ -81,13 +81,19 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<PandaDocSigningProvider>(client => client.BaseAddress = PandaDocSigningProvider.ApiBaseAddress);
         services.AddTransient<IDocumentSigningProvider>(sp => sp.GetRequiredService<PandaDocSigningProvider>());
 
-        string Secret(string key) => AppSecrets.Usable(configuration[key]);
-        services.AddScoped(_ => new DocuSignOptions(Secret(AppSecrets.DocuSignEnvironment), Secret(AppSecrets.DocuSignIntegrationKey),
-            Secret(AppSecrets.DocuSignUserId), Secret(AppSecrets.DocuSignAccountId), Secret(AppSecrets.DocuSignPrivateKey)));
+        services.AddScoped(sp => new SigningCredentials(sp.GetRequiredService<IApplicationDbContext>(), sp.GetRequiredService<IConfiguration>(), sp.GetService<ISecretProtector>()));
         services.AddSingleton(_ => new DocuSignAuthenticator(TimeProvider.System));
         services.AddHttpClient(nameof(DocuSignSigningProvider)).AddTypedClient((http, sp) => new DocuSignSigningProvider(
-            http, sp.GetRequiredService<DocuSignAuthenticator>(), sp.GetRequiredService<DocuSignOptions>(), TimeProvider.System));
+            http, sp.GetRequiredService<DocuSignAuthenticator>(), ct => DocuSignOptionsAsync(sp.GetRequiredService<SigningCredentials>(), ct), TimeProvider.System));
         services.AddTransient<IDocumentSigningProvider>(sp => sp.GetRequiredService<DocuSignSigningProvider>());
         return services;
+    }
+
+    private static async Task<DocuSignOptions> DocuSignOptionsAsync(SigningCredentials credentials, CancellationToken ct)
+    {
+        var values = await credentials.ReadAsync(ct, AppSecrets.DocuSignEnvironment, AppSecrets.DocuSignIntegrationKey, AppSecrets.DocuSignUserId,
+            AppSecrets.DocuSignAccountId, AppSecrets.DocuSignPrivateKey);
+        return new DocuSignOptions(values[AppSecrets.DocuSignEnvironment], values[AppSecrets.DocuSignIntegrationKey], values[AppSecrets.DocuSignUserId],
+            values[AppSecrets.DocuSignAccountId], values[AppSecrets.DocuSignPrivateKey]);
     }
 }

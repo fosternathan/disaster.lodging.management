@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using LodgingOps.Api.Controllers;
 using LodgingOps.Application.Abstractions;
 using LodgingOps.Application.Dtos;
@@ -9,6 +11,7 @@ using LodgingOps.Infrastructure.Persistence;
 using LodgingOps.Infrastructure.Services;
 using LodgingOps.Signing.DocuSign;
 using LodgingOps.Signing.PandaDoc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -51,7 +54,7 @@ public class SigningProviderSelectionTests
 
     private SettingsDocumentSigningProviders Providers => new(_db, [_panda, _docu]);
     private SettingsDocumentSigningSettings Settings => new(_db, TestConfiguration.Of((AppSecrets.DocumentSigningApiKey, "panda-key")));
-    private SigningController Signing => new(Providers, Settings, NullLogger<SigningController>.Instance);
+    private SigningController Signing => new(Providers, _db, NullLogger<SigningController>.Instance);
     private ContractSigningController Contracts => new(_db, new TestCurrentUser(AppRole.Admin), NullLogger<ContractSigningController>.Instance, Providers, Settings);
 
     [Theory]
@@ -75,27 +78,20 @@ public class SigningProviderSelectionTests
     }
 
     [Fact]
-    public async Task Each_tool_has_its_own_templates_role_and_mapping()
+    public async Task Each_tool_has_its_own_role_and_credentials()
     {
-        Set(AppSettingKeys.DocumentSigningContractTemplateId, "panda-tpl");
-        Set(AppSettingKeys.DocuSignContractTemplateId, "docu-tpl");
         Set(AppSettingKeys.DocuSignRecipientRole, "Vendor");
-        Set(AppSettingKeys.DocuSignFieldMapping, "Lodging = Hotel.Name");
-
         Set(AppSettingKeys.DocumentSigningProvider, "DocuSign");
-        var docu = await Settings.GetAsync(default);
-        var panda = await Settings.GetForAsync("PandaDoc", default);
 
-        Assert.Equal(("docu-tpl", "Vendor", ""), (docu.ContractTemplateId, docu.RecipientRole, docu.ApiKey));
-        Assert.Equal("Hotel.Name", docu.FieldMapping!["Lodging"]);
-        Assert.Equal(new DocumentSigningSettings("panda-key", "panda-tpl", "", "Hotel"), panda);
+        Assert.Equal(new DocumentSigningSettings("", "Vendor"), await Settings.GetAsync(default));
+        Assert.Equal(new DocumentSigningSettings("panda-key", "Hotel"), await Settings.GetForAsync("PandaDoc", default));
     }
 
     [Fact]
     public async Task A_document_stays_with_the_tool_that_made_it_after_the_setting_changes()
     {
         var contract = SigningSeed.ContractWithRequest(_db, Seed.DisasterResponse(_db), Seed.Hotel(_db));
-        Set(AppSettingKeys.DocuSignContractTemplateId, "docu-tpl");
+        SigningSeed.Templates(_db, "DocuSign", "docu-tpl");
         Set(AppSettingKeys.DocumentSigningProvider, "DocuSign");
         ValueOf(await Contracts.CreateSigningDocument(contract.Id, null, default));
         Assert.Equal("DocuSign", contract.SigningProvider);
@@ -134,8 +130,7 @@ public class SigningProviderSelectionTests
     {
         var contract = SigningSeed.ContractWithRequest(_db, Seed.DisasterResponse(_db), Seed.Hotel(_db));
         _panda.Template = new("t", "T", ["Hotel"], [], ["Lodging Property"]);
-        Set(AppSettingKeys.DocumentSigningContractTemplateId, "tpl");
-        Set(AppSettingKeys.PandaDocFieldMapping, "Lodging Property = Hotel.Name");
+        SigningSeed.Templates(_db, "PandaDoc", "tpl", fieldMapping: "Lodging Property = Hotel.Name");
 
         ValueOf(await Contracts.CreateSigningDocument(contract.Id, null, default));
 
@@ -153,9 +148,8 @@ public class SigningProviderSelectionTests
     }
 
     [Fact]
-    public async Task Template_fields_show_which_app_value_fills_each_one()
+    public async Task Template_fields_show_which_app_value_fills_each_one_by_name()
     {
-        Set(AppSettingKeys.PandaDocFieldMapping, "Lodging Property = Hotel.ContactName");
         _panda.Template = new("t", "T", ["Hotel"], [], [], FieldDetails:
         [
             new("Contract.StartDate", "token"), new("Lodging Property", "text", "Hotel"), new("Mystery", "text"),
@@ -165,7 +159,7 @@ public class SigningProviderSelectionTests
         var fields = ValueOf(await Signing.GetTemplateFields("t", null, default)).ToDictionary(f => f.Name);
 
         Assert.Equal("Contract.StartDate", fields["Contract.StartDate"].AppValue);
-        Assert.Equal("Hotel.ContactName", fields["Lodging Property"].AppValue);
+        Assert.Null(fields["Lodging Property"].AppValue);
         Assert.Null(fields["Mystery"].AppValue);
         Assert.Null(fields["Hotel.Name"].AppValue); // only the signer completes it
         Assert.Equal(["Yes", "No"], fields["Pets"].Options!);
@@ -174,13 +168,12 @@ public class SigningProviderSelectionTests
     [Fact]
     public async Task Providers_report_what_each_still_needs()
     {
-        Set(AppSettingKeys.DocumentSigningContractTemplateId, "a");
-        Set(AppSettingKeys.DocumentSigningAmendmentTemplateId, "b");
+        SigningSeed.Templates(_db, "PandaDoc", "a", "b");
 
         var providers = ValueOf(await Signing.GetProviders(default));
 
         Assert.Equal([("PandaDoc", true, true), ("DocuSign", false, false)], providers.Select(p => (p.Name, p.Active, p.Ready)));
-        Assert.Equal(["DocuSign Contract Template setting", "DocuSign Amendment Template setting"], providers[1].Missing);
+        Assert.Equal(["DocuSign template for a new contract", "DocuSign template for amendments"], providers[1].Missing);
     }
 
     [Theory]
@@ -196,34 +189,78 @@ public class SigningProviderSelectionTests
     }
 
     [Fact]
-    public async Task Saving_checks_the_provider_and_the_mappings()
+    public async Task Saving_checks_the_provider_the_environment_and_the_private_key()
     {
         await AppSettingsSeeder.EnsureKnownAsync(_db);
-        var controller = new SettingsController(_db, new TestCurrentUser(AppRole.Admin));
-        int Id(string key) => _db.AppSettings.Single(s => s.Key == key).Id;
+        var controller = new SettingsController(_db, new TestCurrentUser(AppRole.Admin), new ReversingProtector());
+        async Task<ActionResult<AppSettingDto>> Save(string key, string value) => await controller.Update(_db.AppSettings.Single(s => s.Key == key).Id, new(value), default);
         Assert.Equal("PandaDoc", _db.AppSettings.Single(s => s.Key == AppSettingKeys.DocumentSigningProvider).Value); // the starting value
 
-        Assert.Equal("DocuSign", ValueOf(await controller.Update(Id(AppSettingKeys.DocumentSigningProvider), new(" docusign "), default)).Value);
-        Assert.Equal(400, StatusOf(await controller.Update(Id(AppSettingKeys.DocumentSigningProvider), new("Other"), default)));
-        Assert.Equal(400, StatusOf(await controller.Update(Id(AppSettingKeys.DocuSignFieldMapping), new("A = Not.AValue"), default)));
-        Assert.Equal("A = Hotel.Name", ValueOf(await controller.Update(Id(AppSettingKeys.PandaDocFieldMapping), new("A = Hotel.Name"), default)).Value);
+        Assert.Equal("DocuSign", ValueOf(await Save(AppSettingKeys.DocumentSigningProvider, " docusign ")).Value);
+        Assert.Equal(400, StatusOf(await Save(AppSettingKeys.DocumentSigningProvider, "Other")));
+        Assert.Equal("Production", ValueOf(await Save(AppSettingKeys.DocuSignEnvironment, "production")).Value);
+        Assert.Equal(400, StatusOf(await Save(AppSettingKeys.DocuSignEnvironment, "Staging")));
+        var bad = await Save(AppSettingKeys.DocuSignPrivateKey, "super-secret");
+        Assert.Equal(400, StatusOf(bad));
+        Assert.DoesNotContain("super-secret", MessageOf(bad));
+    }
+
+    [Theory]
+    [InlineData(AppSettingKeys.PandaDocApiKey)]
+    [InlineData(AppSettingKeys.DocuSignPrivateKey)]
+    public async Task A_saved_credential_is_encrypted_and_never_returned(string key)
+    {
+        await AppSettingsSeeder.EnsureKnownAsync(_db);
+        using var rsa = RSA.Create(2048);
+        var secret = rsa.ExportRSAPrivateKeyPem();
+        var controller = new SettingsController(_db, new TestCurrentUser(AppRole.Admin), new ReversingProtector());
+
+        var saved = ValueOf(await controller.Update(_db.AppSettings.Single(s => s.Key == key).Id, new(secret), default));
+
+        Assert.DoesNotContain("PRIVATE", saved.Value);
+        var stored = _db.AppSettings.Single(s => s.Key == key).Value;
+        Assert.StartsWith(SecretValue.Prefix, stored);
+        Assert.DoesNotContain("PRIVATE", stored);
+        Assert.DoesNotContain("PRIVATE", JsonSerializer.Serialize(ValueOf(await controller.GetAll(default))));
     }
 
     [Fact]
-    public void Both_libraries_are_registered_and_DocuSign_credentials_come_from_configuration()
+    public async Task Saved_credentials_are_decrypted_and_a_blank_one_falls_back_to_configuration()
+    {
+        var protector = new ReversingProtector();
+        Set(AppSettingKeys.DocuSignPrivateKey, protector.Protect("saved"));
+        Set(AppSettingKeys.DocuSignIntegrationKey, "");
+        var config = TestConfiguration.Of((AppSecrets.DocuSignPrivateKey, "vault"), (AppSecrets.DocuSignIntegrationKey, "ik"), (AppSecrets.DocuSignUserId, AppSecrets.Placeholder));
+
+        var values = await new SigningCredentials(_db, config, protector).ReadAsync(default, AppSecrets.DocuSignPrivateKey, AppSecrets.DocuSignIntegrationKey, AppSecrets.DocuSignUserId);
+
+        Assert.Equal(("saved", "ik", ""), (values[AppSecrets.DocuSignPrivateKey], values[AppSecrets.DocuSignIntegrationKey], values[AppSecrets.DocuSignUserId]));
+    }
+
+    [Fact]
+    public async Task Both_libraries_are_registered_and_a_changed_credential_needs_no_restart()
     {
         var config = TestConfiguration.Of((AppSecrets.DocuSignIntegrationKey, "ik"), (AppSecrets.DocuSignPrivateKey, AppSecrets.Placeholder));
         var services = new ServiceCollection().AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(config).AddSingleton<IApplicationDbContext>(_db);
-        LodgingOps.Api.ServiceCollectionExtensions.AddLodgingOpsDocumentSigning(services, config);
+        LodgingOps.Api.ServiceCollectionExtensions.AddLodgingOpsDocumentSigning(services);
         using var scope = services.BuildServiceProvider(validateScopes: true).CreateScope();
 
         var providers = scope.ServiceProvider.GetRequiredService<IDocumentSigningProviders>();
 
         Assert.IsType<PandaDocSigningProvider>(providers.Find("PandaDoc"));
-        Assert.IsType<DocuSignSigningProvider>(providers.Find("DocuSign"));
-        var options = scope.ServiceProvider.GetRequiredService<DocuSignOptions>();
-        Assert.Equal(("ik", ""), (options.IntegrationKey, options.PrivateKey)); // the placeholder counts as not set
+        var docuSign = Assert.IsType<DocuSignSigningProvider>(providers.Find("DocuSign"));
+        Assert.Equal(["DocuSign user ID", "DocuSign private key"], await docuSign.MissingCredentialsAsync(default)); // the placeholder counts as not set
+        Set(AppSettingKeys.DocuSignUserId, "user");
+        Assert.Equal(["DocuSign private key"], await docuSign.MissingCredentialsAsync(default));
     }
+}
+
+/// <summary>Stands in for encryption: reverses the text, so a test can tell stored from readable.</summary>
+internal sealed class ReversingProtector : ISecretProtector
+{
+    public string Protect(string plaintext) => plaintext.Length == 0 || SecretValue.IsProtected(plaintext) ? plaintext : SecretValue.Prefix + Reverse(plaintext);
+    public string Unprotect(string stored) => SecretValue.IsProtected(stored) ? Reverse(stored[SecretValue.Prefix.Length..]) : stored;
+    private static string Reverse(string text) => new(text.Reverse().ToArray());
 }
 
 public class SigningFieldMappingTests
@@ -234,18 +271,26 @@ public class SigningFieldMappingTests
         var map = SigningFieldMapping.Parse("# hotel\r\nLodging = Hotel.Name\r\n\r\nA=B = Contract.Id\nbroken");
 
         Assert.Equal(new Dictionary<string, string> { ["Lodging"] = "Hotel.Name", ["A=B"] = "Contract.Id" }, map);
-        Assert.Null(SigningFieldMapping.Parse(" \n"));
+        Assert.Empty(SigningFieldMapping.Parse(" \n"));
+    }
+
+    [Fact]
+    public void Saved_pairs_read_back_the_same_whatever_the_field_is_called()
+    {
+        (string, string)[] pairs = [("# of rooms", "Contract.Id"), ("\\odd", "Hotel.Name"), ("A = B", "Hotel.Phone")];
+
+        Assert.Equal(pairs, SigningFieldMapping.Parse(SigningFieldMapping.Format(pairs)).Select(p => (p.Key, p.Value)));
     }
 
     [Theory]
-    [InlineData("", null)]
-    [InlineData("Lodging = Hotel.Name", null)]
-    [InlineData("Lodging Hotel.Name", "is not a mapping")]
-    [InlineData("Lodging = Hotel.Nope", "is not an app value")]
-    [InlineData("Lodging = Hotel.Name\nlodging = Contract.Id", "more than once")]
-    public void Problems_are_explained(string text, string? expected)
+    [InlineData("Lodging", "Hotel.Name", null)]
+    [InlineData(" - ", "Hotel.Name", "is not a template field name")]
+    [InlineData("a\nb", "Hotel.Name", "is not a template field name")]
+    [InlineData("Lodging", "Hotel.Nope", "is not one of the app's fields")]
+    [InlineData("lodging property", "Contract.Id", "mapped to two different fields")]
+    public void Problems_are_explained(string field, string value, string? expected)
     {
-        var problem = SigningFieldMapping.Validate(text);
+        var problem = SigningFieldMapping.Validate([("Lodging Property", "Hotel.Name"), (field, value)]);
 
         if (expected is null) Assert.Null(problem); else Assert.Contains(expected, problem);
     }

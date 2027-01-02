@@ -49,7 +49,8 @@ public class DocuSignSigningProviderTests
     private static DocuSignSigningProvider Provider(FakeDocuSign api, DocuSignOptions? options = null, Clock? clock = null, DocuSignAuthenticator? auth = null)
     {
         clock ??= new Clock();
-        return new(new HttpClient(api), auth ?? new DocuSignAuthenticator(clock), options ?? Options(), clock);
+        options ??= Options();
+        return new(new HttpClient(api), auth ?? new DocuSignAuthenticator(clock), _ => Task.FromResult(options), clock);
     }
 
     private const string Recipients = """
@@ -128,7 +129,7 @@ public class DocuSignSigningProviderTests
         Assert.Equal(3, (await provider.MissingCredentialsAsync(default)).Count);
         var ex = await Assert.ThrowsAsync<DocumentSigningException>(() => provider.ListTemplatesAsync(default));
 
-        Assert.Contains("DocuSign--PrivateKey", ex.Message);
+        Assert.Contains("DocuSign private key", ex.Message);
         Assert.Empty(api.Calls);
         Assert.Empty(await Provider(api).MissingCredentialsAsync(default)); // the account id is optional
     }

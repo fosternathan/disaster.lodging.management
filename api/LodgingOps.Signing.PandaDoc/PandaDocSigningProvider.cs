@@ -30,7 +30,7 @@ public sealed class PandaDocSigningProvider : IDocumentSigningProvider
     public string Name => "PandaDoc";
 
     public async Task<IReadOnlyList<string>> MissingCredentialsAsync(CancellationToken ct) =>
-        string.IsNullOrWhiteSpace((await _settings.GetForAsync(Name, ct)).ApiKey) ? ["PandaDoc API key (DocumentSigning--ApiKey)"] : [];
+        string.IsNullOrWhiteSpace((await _settings.GetForAsync(Name, ct)).ApiKey) ? ["PandaDoc API key"] : [];
 
     /// <summary>The link that opens a document in the PandaDoc web app.</summary>
     public static string WebUrl(string documentId) => AppDocumentUrl + Uri.EscapeDataString(documentId);

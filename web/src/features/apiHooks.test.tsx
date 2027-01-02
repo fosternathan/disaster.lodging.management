@@ -17,6 +17,7 @@ vi.mock('../api/client', () => ({ apiClient }))
 
 import * as clientsApi from './clients/clients.api'
 import * as contractsApi from './contracts/contracts.api'
+import * as templatesApi from './settings/contractTemplates.api'
 import * as drApi from './disaster-responses/disasterResponses.api'
 import * as hotelsApi from './hotels/hotels.api'
 import * as lrApi from './lodging-requests/lodgingRequests.api'
@@ -70,7 +71,10 @@ const MUTATIONS: MutationCase[] = [
   { name: 'delete document', hook: contractsApi.useDeleteContractDocument, input: { contractId: 8, documentId: 6 }, method: 'delete', expectedArgs: ['/contracts/8/documents/6'], invalidates: ['contracts'] },
   { name: 'create link', hook: contractsApi.useCreateContractLink, input: { contractId: 8, name: 'Folder', url: 'https://x.org' }, method: 'post', expectedArgs: ['/contracts/8/links', { name: 'Folder', url: 'https://x.org', adminOnly: false }], invalidates: ['contracts'] },
   { name: 'delete link', hook: contractsApi.useDeleteContractLink, input: { contractId: 8, linkId: 7 }, method: 'delete', expectedArgs: ['/contracts/8/links/7'], invalidates: ['contracts'] },
-  { name: 'create signing document', hook: contractsApi.useCreateSigningDocument, input: { contractId: 8, templateId: 'tpl-1', notes: 'Note' }, method: 'post', expectedArgs: ['/contracts/8/signing-document', { templateId: 'tpl-1', notes: 'Note' }], invalidates: ['contracts'] },
+  { name: 'create signing document', hook: contractsApi.useCreateSigningDocument, input: { contractId: 8, contractTemplateId: 3, notes: 'Note' }, method: 'post', expectedArgs: ['/contracts/8/signing-document', { contractTemplateId: 3, notes: 'Note' }], invalidates: ['contracts'] },
+  { name: 'add contract template', hook: templatesApi.useSaveContractTemplate, input: { template: DTO }, method: 'post', expectedArgs: ['/contract-templates', DTO], invalidates: ['contractTemplates', 'contractSigningTemplates', 'auditLogs', 'signing'] },
+  { name: 'save contract template', hook: templatesApi.useSaveContractTemplate, input: { id: 4, template: DTO }, method: 'put', expectedArgs: ['/contract-templates/4', DTO], invalidates: ['contractTemplates', 'contractSigningTemplates', 'auditLogs', 'signing'] },
+  { name: 'delete contract template', hook: templatesApi.useDeleteContractTemplate, input: 4, method: 'delete', expectedArgs: ['/contract-templates/4'], invalidates: ['contractTemplates', 'contractSigningTemplates', 'auditLogs', 'signing'] },
   { name: 'remove signing document', hook: contractsApi.useRemoveSigningDocument, input: 8, method: 'delete', expectedArgs: ['/contracts/8/signing-document'], invalidates: ['contracts'] },
 ]
 

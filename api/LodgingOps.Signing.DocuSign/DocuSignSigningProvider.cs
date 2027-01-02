@@ -13,7 +13,8 @@ namespace LodgingOps.Signing.DocuSign;
 /// A document is an envelope. DocuSign has no template variables: everything the app fills is a field ("tab") that belongs to a
 /// recipient role and is found by its Data Label.
 /// </summary>
-public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticator authenticator, DocuSignOptions options, TimeProvider time) : IDocumentSigningProvider
+/// <param name="options">Reads the credentials; called for every request so that a change on the Settings page needs no restart.</param>
+public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticator authenticator, Func<CancellationToken, Task<DocuSignOptions>> options, TimeProvider time) : IDocumentSigningProvider
 {
     private const int PageSize = 100;
     private const int MaxTemplatePages = 20;
@@ -25,7 +26,7 @@ public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticat
     /// <summary>DocuSign's API rules allow one status check per envelope every 15 minutes.</summary>
     public TimeSpan StatusCheckInterval => TimeSpan.FromMinutes(16);
 
-    public Task<IReadOnlyList<string>> MissingCredentialsAsync(CancellationToken ct) => Task.FromResult(options.Missing());
+    public async Task<IReadOnlyList<string>> MissingCredentialsAsync(CancellationToken ct) => (await options(ct)).Missing();
 
     public async Task<IReadOnlyList<SigningTemplate>> ListTemplatesAsync(CancellationToken ct)
     {
@@ -63,13 +64,15 @@ public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticat
         var from = time.GetUtcNow().AddDays(-DocumentListDays).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         var url = $"envelopes?from_date={Uri.EscapeDataString(from)}&count={PageSize}&order_by=last_modified&order=desc";
         if (!string.IsNullOrWhiteSpace(search)) url += "&search_text=" + Uri.EscapeDataString(search.Trim());
-        return ((await GetAsync<EnvelopeList>(url, ct)).Envelopes ?? []).Select(ToDocument).ToList();
+        var envelopes = (await GetAsync<EnvelopeList>(url, ct)).Envelopes ?? [];
+        var webHost = (await options(ct)).WebHost;
+        return envelopes.Select(e => ToDocument(e, webHost)).ToList();
     }
 
     public async Task<SigningDocument> GetDocumentAsync(string documentId, CancellationToken ct)
     {
         Require(documentId, "document");
-        return ToDocument(await GetAsync<EnvelopeItem>($"envelopes/{Uri.EscapeDataString(documentId)}", ct));
+        return ToDocument(await GetAsync<EnvelopeItem>($"envelopes/{Uri.EscapeDataString(documentId)}", ct), (await options(ct)).WebHost);
     }
 
     /// <summary>
@@ -117,7 +120,7 @@ public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticat
         using var response = await SendAsync(HttpMethod.Post, "envelopes", new CreateEnvelopeBody(request.TemplateId, "created", subject, roles), ct);
         if (!response.IsSuccessStatusCode) throw new DocumentSigningException((await DescribeFailureAsync(response, ct)).Message);
         var created = await ReadAsync<EnvelopeItem>(response, ct);
-        return ToDocument(created with { EmailSubject = created.EmailSubject ?? subject });
+        return ToDocument(created with { EmailSubject = created.EmailSubject ?? subject }, (await options(ct)).WebHost);
     }
 
     // ---- Fields -------------------------------------------------------------------------------------------------------------
@@ -202,7 +205,7 @@ public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticat
     private async Task<List<SignerItem>> GetTemplateSignersAsync(string templateId, CancellationToken ct) =>
         (await GetAsync<RecipientList>($"templates/{Uri.EscapeDataString(templateId)}/recipients?include_tabs=true", ct)).Signers ?? [];
 
-    private SigningDocument ToDocument(EnvelopeItem e) => new(
+    private static SigningDocument ToDocument(EnvelopeItem e, string webHost) => new(
         e.EnvelopeId,
         string.IsNullOrWhiteSpace(e.EmailSubject) ? e.EnvelopeId : e.EmailSubject,
         // The app's status words are the ones the grid already knows.
@@ -213,7 +216,7 @@ public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticat
             "timedout" => "expired",
             var status => status,
         },
-        $"https://{options.WebHost}/send/documents/details/{Uri.EscapeDataString(e.EnvelopeId)}");
+        $"https://{webHost}/send/documents/details/{Uri.EscapeDataString(e.EnvelopeId)}");
 
     private static void Require(string id, string what)
     {
@@ -229,7 +232,7 @@ public sealed class DocuSignSigningProvider(HttpClient http, DocuSignAuthenticat
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body, CancellationToken ct)
     {
-        var session = await authenticator.GetSessionAsync(http, options, ct);
+        var session = await authenticator.GetSessionAsync(http, await options(ct), ct);
         using var request = new HttpRequestMessage(method, new Uri(session.AccountBaseAddress, url));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         if (body is not null) request.Content = JsonContent.Create(body, options: Json);

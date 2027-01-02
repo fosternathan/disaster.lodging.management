@@ -86,13 +86,8 @@ public interface IDocumentSigningProviders
 
 /// <summary>One tool's signing configuration, read at call time so an admin can change it without a restart.</summary>
 /// <param name="ApiKey">The PandaDoc API key. DocuSign has its own credentials (see its library's options).</param>
-/// <param name="FieldMapping">Template names mapped to the app value that fills them; null when there are none.</param>
-public record DocumentSigningSettings(string ApiKey, string ContractTemplateId, string AmendmentTemplateId, string RecipientRole,
-    IReadOnlyDictionary<string, string>? FieldMapping = null)
-{
-    /// <summary>The initial contract (version 0) and each amendment (version 1 or later) have their own template.</summary>
-    public string TemplateIdFor(int contractVersion) => contractVersion > 0 ? AmendmentTemplateId : ContractTemplateId;
-}
+/// <param name="RecipientRole">The template role the hotel contact is given.</param>
+public record DocumentSigningSettings(string ApiKey, string RecipientRole);
 
 public interface IDocumentSigningSettings
 {

@@ -43,6 +43,7 @@ Taskfile.yml                 developer commands (see setup.md)
 | `Contract` | One row per **version**. `ContractId` is the stable identifier; `Version` 0 is the original |
 | `ContractAmendment` | Created by an Extension or Cancellation request; `AmendmentId` is `{ContractId}-A{Sequence}` |
 | `ContractDocument`, `ContractLink` | Files and named URLs attached to a contract |
+| `ContractTemplate` | A signing tool's template that contract documents are created from: what it is used for and its field mapping |
 | `LodgingRequest` | Room request for a Client, or an aggregate **Staff** request when there is no client |
 | `AuditLogEntry` | Field-level change history for every auditable entity |
 
@@ -74,10 +75,11 @@ Enums (see `LodgingOps.Domain/Enums/Enums.cs`): `ClientStatus`, `LodgingRequestA
   The destination opens its edit dialog and shows a breadcrumb ("Back to …"). Closing the dialog or using the breadcrumb returns
   to the originating screen — and, from a Disaster Response, to the same tab. See [Data grids](features/data-grids.md).
 - **Document storage** — local disk (`App_Data`) in development, Azure Blob Storage when `Storage:Provider=AzureBlob`.
-- **Credentials** — the SMTP and IMAP usernames and passwords, the PandaDoc API key and the DocuSign app's credentials live in the environment's Key Vault, not in
+- **Credentials** — the SMTP and IMAP usernames and passwords live in the environment's Key Vault, not in
   the `AppSettings` table. The API loads them at startup with its managed identity (`KeyVaultSecretLoader`); locally they come
   from user-secrets. A credential that is still `CHANGE-ME` counts as not set. Any secret setting stored in the database is
-  encrypted with `ISecretProtector` (ASP.NET Core Data Protection, `enc:v1:…`); none are used today. The key ring is kept outside the
+  encrypted with `ISecretProtector` (ASP.NET Core Data Protection, `enc:v1:…`), masked in the API and the audit log. Those are the PandaDoc API
+  key and the DocuSign private key, which admins enter on the Settings page; a signing credential left blank there is read from Key Vault. The key ring is kept outside the
   database: the private `dataprotection` blob container in Azure, `App_Data/keys` locally.
 - **Authorization** — every endpoint needs a signed-in user with a role (the fallback policy). Writes declare
   `[Authorize(Policy = Policies.CanEdit)]` (Admin or FullAccess) and administration screens `[Authorize(Policy = Policies.Admin)]`
@@ -134,7 +136,7 @@ REST under `/api`. Swagger is at `/swagger` in Development; the table groups eve
 | Administration | `settings`, `users`, `roles`, `deleted-items`, `test-data` (Development/Test only) |
 | Logs | `audit-logs`, `security-logs`, `import-log` |
 | Session | `auth`, `me`, `me/preferences` |
-| E-signature | `signing` (`providers`, `values`, `templates`, `templates/{id}`, `templates/{id}/fields`, `documents`), `contracts/{id}/signing-*` |
+| E-signature | `signing` (`providers`, `values`, `templates`, `templates/{id}`, `templates/{id}/fields`, `documents`), `contract-templates`, `contracts/{id}/signing-*` |
 
 Swagger is at `/swagger` in
 Development. Reads are open to every role; writes require FullAccess or Admin (Admin only where stated in

@@ -111,6 +111,22 @@ if it has one, is added as a recipient. The document id is saved as the contract
 named after the tool is added to the contract's Links, opening the document there. The document is created, not sent;
 sending it is done in the signing tool, so the contract stays *Draft*.
 
+### Templates
+
+Admins set up any number of templates for each tool under *Signing Provider* on the [Settings](settings.md) page. Each has:
+
+- **Template**: picked from a drop-down of the templates in the tool's account. The sign-in details must be saved first.
+- **Used for**: New contract, Modification, Extension, Cancellation, or Any amendment without its own template.
+- **Description**: optional; shown in the list and when generating.
+- **Field mapping**: the template's own fields and variables, each with a drop-down of system fields grouped by Contract, Contract Hotel,
+  Hotel, Lodging Request, Disaster Response and Amendment. Fields that match by name show what fills them and need no choice. Fields only the
+  signer completes cannot be mapped.
+
+A contract's document is **New** for version 0. For a later version it is an **Extension** or **Cancellation** when the newest lodging request on
+it is one, and otherwise a **Modification** (for example a duplicated contract). The Generate window starts on the template for that use, or on the
+one for any amendment when a later version has none of its own. An admin can choose another. When several fit, one must be chosen. The
+contract's status is not part of the choice, because documents are only ever generated for a Draft (or Error) contract.
+
 ### Filling a template
 
 Before creating, the app reads the template's real variables, fields and roles and fills each one it has a value for, matching names
@@ -119,8 +135,8 @@ loosely: case, spaces and punctuation are ignored, and the group can be left off
 and a missing signer (the hotel needs a contact email), is listed in a warning after generating. `GET /api/signing/templates/{id}/fields`
 lists a template's fields and the app value that fills each one.
 
-A name that does not match can be mapped in the tool's **Field Mapping** setting, one per line: `Lodging Property = Hotel.Name`. A mapping wins
-over an automatic match. `GET /api/signing/values` lists the app values.
+A field that does not match, or that should hold something else, is mapped in the template's **field mapping** (see below). A mapping wins
+over an automatic match.
 
 If the tool rejects the call (bad key, unknown template, a recipient role the template lacks, ...) the contract is set to *Error* with
 the message shown on it; fix the cause and run **Generate contract** again.
@@ -161,13 +177,11 @@ from the tool that holds it and saves the status on the contract (`SigningStatus
 
 The response is `{ checked, skipped, failed }`. The status is also on `GET /api/contracts` as `signingStatus`.
 
-The credentials are kept in Key Vault (`DocumentSigning--ApiKey` for PandaDoc, `DocuSign--*` for [DocuSign](../setup.md#docusign)), set with [`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1);
-they are never on the Settings page. The Settings page holds each tool's templates, under *Signing Provider*, which shows those of the tool chosen there. For PandaDoc: `DocumentSigningContractTemplateId` (the template for the initial
-contract, version 0), `DocumentSigningAmendmentTemplateId` (the template for an amendment, version 1 or later), and
-`DocumentSigningRecipientRole` (the template role the hotel contact is assigned to; it must match the role name on both templates; defaults
-to `Hotel`).
-
-DocuSign has the same settings under `DocuSignContractTemplateId`, `DocuSignAmendmentTemplateId` and `DocuSignRecipientRole`.
+Each tool's sign-in details are entered under *Signing Provider* on the Settings page: the PandaDoc API key, or DocuSign's environment,
+integration key, user ID, account ID and private key (see [DocuSign](../setup.md#docusign)). The API key and private key are stored encrypted and are never
+shown again. A detail left blank there is read from configuration instead: Key Vault in Azure (`DocumentSigning--ApiKey`, `DocuSign--*`, set with
+[`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1)), user-secrets locally. Changes take effect at once. Each tool also has a **Hotel Recipient Role**, the template role the
+hotel contact is given. It must match the role name on every template and is `Hotel` when blank.
 
 ### API
 
@@ -176,9 +190,11 @@ All admin only.
 - `GET /api/signing/providers`: the tools, which one is active, and what each still needs (credentials and templates).
 - `GET /api/signing/templates`: the templates. `GET /api/signing/templates/{id}`: one template's roles, variables and fillable fields.
 - `GET /api/signing/templates/{id}/fields`: every field with its type, role, options, whether the app can fill it, and the app value that does.
-- `GET /api/signing/values`: the names of the app's values.
+- `GET /api/signing/values`: the system fields a template field can be mapped to, with their labels and groups.
+- `GET /api/contract-templates?provider=`, `POST`, `PUT /{id}`, `DELETE /{id}`: the templates set up in the app.
+- `GET /api/contracts/{id}/signing-templates`: the templates a contract can use, and the one that fits it.
 - `GET /api/signing/documents?search=` and `/api/signing/documents/{id}`: documents in the active tool.
-- `POST /api/contracts/{id}/signing-document` `{ "templateId": "..." }`: create from a specific template.
+- `POST /api/contracts/{id}/signing-document` `{ "contractTemplateId": 3, "notes": "..." }`: create the document. Both are optional. `templateId` names a template in the tool that is not set up in the app.
 
 The template reads use the active tool, or another with `?provider=DocuSign`, so a tool can be set up before it is switched on.
 

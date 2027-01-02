@@ -46,6 +46,7 @@ vi.mock('./contracts/contracts.api', (orig) => fakeModule(orig))
 vi.mock('./lodging-requests/lodgingRequests.api', (orig) => fakeModule(orig))
 vi.mock('./disaster-responses/disasterResponses.api', (orig) => fakeModule(orig))
 vi.mock('./settings/settings.api', (orig) => fakeModule(orig))
+vi.mock('./settings/contractTemplates.api', (orig) => fakeModule(orig))
 vi.mock('./settings/testData.api', (orig) => fakeModule(orig))
 vi.mock('./audit-logs/auditLogs.api', (orig) => fakeModule(orig))
 vi.mock('./reports/reports.api', (orig) => fakeModule(orig))
@@ -81,15 +82,14 @@ const SETTINGS = [
   { id: 6, key: 'MailboxImportEnabled', value: 'false', description: 'Enabled', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 8, key: 'MailboxImportPollMinutes', value: '', description: 'Minutes', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
   { id: 20, key: 'DocumentSigningProvider', value: 'PandaDoc', description: 'Provider', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
-  { id: 14, key: 'DocumentSigningContractTemplateId', value: 'tpl-contract', description: 'Contract template', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
-  { id: 15, key: 'DocumentSigningAmendmentTemplateId', value: '', description: 'Amendment template', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
-  { id: 16, key: 'DocumentSigningRecipientRole', value: 'Hotel', description: 'Role', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
-  ...['PandaDocFieldMapping', 'DocuSignContractTemplateId', 'DocuSignAmendmentTemplateId', 'DocuSignRecipientRole', 'DocuSignFieldMapping'].map((key, i) => (
-    { id: 21 + i, key, value: '', description: null, modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' }
+  { id: 16, key: 'DocumentSigningRecipientRole', value: 'Front desk', description: 'Role', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
+  { id: 15, key: 'PandaDocApiKey', value: '********', isSecret: true, description: 'Key', modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' },
+  ...['DocuSignEnvironment', 'DocuSignIntegrationKey', 'DocuSignUserId', 'DocuSignAccountId', 'DocuSignPrivateKey', 'DocuSignRecipientRole'].map((key, i) => (
+    { id: 21 + i, key, value: '', isSecret: key === 'DocuSignPrivateKey', description: null, modifiedAtUtc: '2026-11-08T00:00:00Z', modifiedBy: 'a' }
   )),
 ]
-const PANDADOC_KEYS = ['DocumentSigningContractTemplateId', 'DocumentSigningAmendmentTemplateId', 'DocumentSigningRecipientRole', 'PandaDocFieldMapping']
-const DOCUSIGN_KEYS = ['DocuSignContractTemplateId', 'DocuSignAmendmentTemplateId', 'DocuSignRecipientRole', 'DocuSignFieldMapping']
+const PANDADOC_KEYS = ['PandaDocApiKey', 'DocumentSigningRecipientRole']
+const DOCUSIGN_KEYS = ['DocuSignEnvironment', 'DocuSignIntegrationKey', 'DocuSignUserId', 'DocuSignAccountId', 'DocuSignPrivateKey', 'DocuSignRecipientRole']
 const LOGS = [
   { id: 1, entityName: 'Hotel', entityId: 5, fieldName: 'Name', oldValue: 'Old', newValue: 'New', changeType: 'Modified', changedBy: 'jane', changedAtUtc: '2026-11-08T10:00:00Z' },
 ]
@@ -986,7 +986,7 @@ describe('Settings screen', () => {
     for (const key of [...PANDADOC_KEYS, ...DOCUSIGN_KEYS]) expect(screen.queryByRole('button', { name: `Edit ${key}` })).not.toBeInTheDocument()
   })
 
-  it.each(['DocuSignRecipient', 'tpl-contract'])('finds Signing Provider when searching for a signing tool setting (%s)', async (term) => {
+  it.each(['DocuSignRecipient', 'front desk'])('finds Signing Provider when searching for a signing tool setting (%s)', async (term) => {
     const user = renderPage(<SettingsPage />)
 
     await user.type(screen.getByRole('textbox', { name: 'Search table' }), term)
@@ -1006,17 +1006,18 @@ describe('Settings screen', () => {
     return { user, editor, choose }
   }
 
-  it('shows the chosen signing tool\'s settings below the choice, changing with it before anything is saved', async () => {
+  it('shows the chosen signing tool\'s settings and templates below the choice, changing with it before anything is saved', async () => {
     const { editor, choose } = await openSigning()
 
-    for (const key of PANDADOC_KEYS) expect(editor.getByRole('textbox', { name: key })).toBeInTheDocument()
-    for (const key of DOCUSIGN_KEYS) expect(editor.queryByRole('textbox', { name: key })).not.toBeInTheDocument()
-    expect(editor.getByRole('textbox', { name: 'DocumentSigningContractTemplateId' })).toHaveValue('tpl-contract')
+    for (const key of PANDADOC_KEYS) expect(editor.getAllByLabelText(key).length).toBeGreaterThan(0)
+    for (const key of DOCUSIGN_KEYS) expect(editor.queryAllByLabelText(key)).toHaveLength(0)
+    expect(editor.getByRole('region', { name: 'PandaDoc templates' })).toBeInTheDocument()
 
     await choose('DocuSign')
 
-    for (const key of DOCUSIGN_KEYS) expect(editor.getByRole('textbox', { name: key })).toBeInTheDocument()
-    for (const key of PANDADOC_KEYS) expect(editor.queryByRole('textbox', { name: key })).not.toBeInTheDocument()
+    for (const key of DOCUSIGN_KEYS) expect(editor.getAllByLabelText(key).length).toBeGreaterThan(0)
+    for (const key of PANDADOC_KEYS) expect(editor.queryAllByLabelText(key)).toHaveLength(0)
+    expect(editor.getByRole('region', { name: 'DocuSign templates' })).toBeInTheDocument()
     expect(mocks.mutations.useUpdateAppSettings.mutate).not.toHaveBeenCalled()
   })
 
@@ -1024,39 +1025,51 @@ describe('Settings screen', () => {
     mocks.data.appSettings = SETTINGS.map((s) => (s.key === 'DocumentSigningProvider' ? { ...s, value: '' } : s))
     const { editor } = await openSigning()
 
-    expect(editor.getByRole('textbox', { name: 'PandaDocFieldMapping' })).toBeInTheDocument()
+    expect(editor.getByLabelText('PandaDocApiKey')).toBeInTheDocument()
   })
 
   it('saves the chosen tool\'s changed settings first and the switch last, leaving out edits to the other tool', async () => {
     const { user, editor, choose } = await openSigning()
 
-    await user.type(editor.getByRole('textbox', { name: 'DocumentSigningRecipientRole' }), ' edited')
+    await user.type(editor.getByLabelText('DocumentSigningRecipientRole'), ' edited')
     await choose('DocuSign')
-    await user.type(editor.getByRole('textbox', { name: 'DocuSignContractTemplateId' }), 'ds-1')
+    await user.type(editor.getByLabelText('DocuSignUserId'), 'u-1')
     await user.click(editor.getByRole('button', { name: 'Save' }))
 
-    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenCalledWith([{ id: 22, value: 'ds-1' }, { id: 20, value: 'DocuSign' }], expect.anything())
+    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenCalledWith([{ id: 23, value: 'u-1' }, { id: 20, value: 'DocuSign' }], expect.anything())
   })
 
-  it('saves a tool setting without touching an unchanged signing provider', async () => {
+  it('never shows the saved API key, and replaces or removes it only when asked', async () => {
     const { user, editor } = await openSigning()
+    const key = editor.getByLabelText('PandaDocApiKey')
+    expect(key).toHaveValue('')
+    expect(key).toHaveAttribute('type', 'password')
+    expect(key).toHaveAttribute('placeholder', expect.stringContaining('Saved'))
 
-    await user.type(editor.getByRole('textbox', { name: 'DocumentSigningAmendmentTemplateId' }), 'tpl-a')
+    await user.type(key, 'x')
+    await user.clear(key)
+    expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled() // blank keeps the saved one
+
+    await user.type(key, 'new-key')
     await user.click(editor.getByRole('button', { name: 'Save' }))
+    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenLastCalledWith([{ id: 15, value: 'new-key' }], expect.anything())
 
-    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenCalledWith([{ id: 15, value: 'tpl-a' }], expect.anything())
+    await user.click(editor.getByRole('button', { name: 'Remove the saved PandaDocApiKey' }))
+    await user.click(editor.getByRole('button', { name: 'Save' }))
+    expect(mocks.mutations.useUpdateAppSettings.mutate).toHaveBeenLastCalledWith([{ id: 15, value: '' }], expect.anything())
   })
 
-  it('closes the signing editor without saving when nothing changed', async () => {
+  it('has nothing to save until something changes, and closes without saving', async () => {
     const { user, editor } = await openSigning()
 
-    await user.click(editor.getByRole('button', { name: 'Save' }))
+    expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.click(editor.getByRole('button', { name: 'Close' }))
 
     expect(mocks.mutations.useUpdateAppSettings.mutate).not.toHaveBeenCalled()
     expect(screen.queryByRole('region', { name: 'Edit DocumentSigningProvider' })).not.toBeInTheDocument()
   })
 
-  it('shows no Email, Mailbox Import or PandaDoc rows; those settings are kept in Key Vault', () => {
+  it('shows no Email, Mailbox Import or PandaDoc rows', () => {
     renderPage(<SettingsPage />)
 
     for (const label of ['Email', 'Mailbox Import', 'PandaDoc']) {

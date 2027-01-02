@@ -34,6 +34,7 @@ public interface IApplicationDbContext
     DbSet<ContractLink> ContractLinks { get; }
     DbSet<ContractLodgingRequest> ContractLodgingRequests { get; }
     DbSet<ContractTax> ContractTaxes { get; }
+    DbSet<ContractTemplate> ContractTemplates { get; }
     DbSet<LodgingRequest> LodgingRequests { get; }
 
     ChangeTracker ChangeTracker { get; }

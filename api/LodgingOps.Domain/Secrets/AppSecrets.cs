@@ -22,6 +22,7 @@ public static class AppSecrets
     public const string MailboxImportAuthMethod = "MailboxImport:AuthMethod";
     public const string MailboxImportUsername = "MailboxImport:Username";
     public const string MailboxImportPassword = "MailboxImport:Password";
+    // The signing tools' credentials: a value saved on the Settings page is used instead (see AppSettingKeys).
     /// <summary>The PandaDoc API key (the name predates DocuSign).</summary>
     public const string DocumentSigningApiKey = "DocumentSigning:ApiKey";
     public const string DocuSignEnvironment = "DocuSign:Environment";

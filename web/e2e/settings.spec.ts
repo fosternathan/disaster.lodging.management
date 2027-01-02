@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { actAs, api, getSetting, setSetting, uniqueValue } from './helpers';
 
 // Each row shows the setting's friendly name; its edit button keeps the key in the accessible name. The SMTP and IMAP
-// connection details and the PandaDoc and DocuSign credentials are in Key Vault, so they are not listed here.
+// connection details are in Key Vault, so they are not listed here.
 const KNOWN_ROWS: [key: string, name: string][] = [
   ['DRResEmailTo', 'DR Reservation Email To'],
   ['DocumentSigningProvider', 'Signing Provider'],
@@ -13,8 +13,8 @@ const KNOWN_ROWS: [key: string, name: string][] = [
 
 // Edited under Signing Provider, and shown only while their tool is the one chosen there.
 const SIGNING_ROWS: Record<'PandaDoc' | 'DocuSign', string[]> = {
-  PandaDoc: ['PandaDoc Contract Template', 'PandaDoc Amendment Template', 'PandaDoc Hotel Recipient Role', 'PandaDoc Field Mapping'],
-  DocuSign: ['DocuSign Contract Template', 'DocuSign Amendment Template', 'DocuSign Hotel Recipient Role', 'DocuSign Field Mapping'],
+  PandaDoc: ['PandaDoc API Key', 'PandaDoc Hotel Recipient Role'],
+  DocuSign: ['DocuSign Integration Key', 'DocuSign User ID', 'DocuSign Account ID', 'DocuSign Private Key', 'DocuSign Hotel Recipient Role'],
 };
 
 const editor = (page: Page, key: string) => page.getByRole('region', { name: `Edit ${key}` });
@@ -39,12 +39,12 @@ test.describe('Settings (admin)', () => {
 
   test('the signing provider shows the chosen tool\'s settings below it and saves both together', async ({ page, request }) => {
     const provider = await getSetting(request, 'DocumentSigningProvider');
-    const template = await getSetting(request, 'DocuSignContractTemplateId');
-    const nextTemplate = `e2e-${Date.now()}`;
+    const user = await getSetting(request, 'DocuSignUserId');
+    const nextUser = `e2e-${Date.now()}`;
     const panel = editor(page, 'DocumentSigningProvider');
     const expectOnly = async (shown: 'PandaDoc' | 'DocuSign', hidden: 'PandaDoc' | 'DocuSign') => {
-      for (const name of SIGNING_ROWS[shown]) await expect(panel.getByRole('textbox', { name, exact: true })).toBeVisible();
-      for (const name of SIGNING_ROWS[hidden]) await expect(panel.getByRole('textbox', { name, exact: true })).toHaveCount(0);
+      for (const name of SIGNING_ROWS[shown]) await expect(panel.getByLabel(name, { exact: true })).toBeVisible();
+      for (const name of SIGNING_ROWS[hidden]) await expect(panel.getByLabel(name, { exact: true })).toHaveCount(0);
     };
     try {
       await setSetting(request, provider.id, 'PandaDoc');
@@ -58,16 +58,66 @@ test.describe('Settings (admin)', () => {
       await page.getByRole('option', { name: 'DocuSign' }).click();
       await expectOnly('DocuSign', 'PandaDoc');
 
-      await panel.getByRole('textbox', { name: 'DocuSign Contract Template' }).fill(nextTemplate);
+      await panel.getByRole('textbox', { name: 'DocuSign User ID' }).fill(nextUser);
       await panel.getByRole('button', { name: 'Save' }).click();
-      await expect(panel).toBeHidden();
+      await expect(panel.getByText('Saved.', { exact: true })).toBeVisible(); // stays open for the templates
 
       expect((await getSetting(request, 'DocumentSigningProvider')).value).toBe('DocuSign');
-      expect((await getSetting(request, 'DocuSignContractTemplateId')).value).toBe(nextTemplate);
+      expect((await getSetting(request, 'DocuSignUserId')).value).toBe(nextUser);
     } finally {
-      await setSetting(request, template.id, template.value);
+      await setSetting(request, user.id, user.value);
       await setSetting(request, provider.id, provider.value || 'PandaDoc');
     }
+  });
+
+  test('a saved API key is never sent back to the browser', async ({ page, request }) => {
+    const key = await getSetting(request, 'PandaDocApiKey');
+    test.skip(key.value !== '', 'a real key is saved here');
+    const panel = editor(page, 'DocumentSigningProvider');
+    try {
+      await setSetting(request, (await getSetting(request, 'DocumentSigningProvider')).id, 'PandaDoc');
+      await page.reload();
+      await page.getByRole('button', { name: 'Edit DocumentSigningProvider' }).click();
+      await panel.getByLabel('PandaDoc API Key', { exact: true }).fill('e2e-not-a-real-key');
+      await panel.getByRole('button', { name: 'Save' }).click();
+      await expect(panel.getByText('Saved.', { exact: true })).toBeVisible();
+
+      expect((await getSetting(request, 'PandaDocApiKey')).value).not.toContain('e2e');
+      await expect(panel.getByLabel('PandaDoc API Key', { exact: true })).toHaveValue('');
+      await expect(panel.getByRole('button', { name: 'Remove the saved PandaDoc API Key' })).toBeVisible();
+    } finally {
+      await setSetting(request, key.id, '');
+    }
+  });
+
+  test('a contract template is added from the signing tool, mapped, edited and deleted', async ({ page }) => {
+    // The signing tool itself is not reachable from the tests, so only its template list and fields are stood in for.
+    await page.route('**/api/signing/templates?*', (route) => route.fulfill({ json: [{ id: 'e2e-tpl', name: 'E2E template' }] }));
+    await page.route('**/api/signing/templates/e2e-tpl/fields?*', (route) => route.fulfill({ json: [
+      { name: 'Lodging Property', type: 'text', role: null, fillable: true, hasDefault: false, options: null, appValue: null },
+      { name: 'Start Date', type: 'token', role: null, fillable: true, hasDefault: false, options: null, appValue: 'Contract.StartDate' },
+    ] }));
+    await page.getByRole('button', { name: 'Edit DocumentSigningProvider' }).click();
+    await page.getByRole('button', { name: 'Add template' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Template', exact: true }).click();
+    await page.getByRole('option', { name: 'E2E template' }).click();
+    await dialog.getByRole('combobox', { name: 'Used for' }).click();
+    await page.getByRole('option', { name: 'Extension' }).click();
+    await expect(dialog.getByRole('combobox', { name: 'System field for Start Date' })).toHaveValue('Automatic (Contract: Start date)');
+    await dialog.getByRole('combobox', { name: 'System field for Lodging Property' }).click();
+    await page.keyboard.type('name'); // in the middle of the label
+    await page.getByRole('option', { name: 'Hotel name' }).click();
+    await dialog.getByRole('button', { name: 'Save template' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole('button', { name: 'Edit template E2E template' }).last().click();
+    await expect(dialog.getByRole('combobox', { name: 'System field for Lodging Property' })).toHaveValue('Hotel: Hotel name');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByRole('button', { name: 'Delete template E2E template' }).last().click();
+    await dialog.getByRole('button', { name: 'Delete template' }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test('search narrows the table by key', async ({ page }) => {

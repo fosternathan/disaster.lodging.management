@@ -94,14 +94,15 @@ public sealed class DocuSignAuthenticator(TimeProvider time)
             scope = "signature impersonation",
         });
 
-        using var rsa = RSA.Create();
-        try { rsa.ImportFromPem(options.PrivateKey.Replace("\\n", "\n")); }
+        RSA rsa;
+        try { rsa = DocuSignOptions.LoadPrivateKey(options.PrivateKey); }
         // The original error is dropped on purpose: nothing about the key may reach a log.
         catch (Exception ex) when (ex is ArgumentException or CryptographicException)
         {
             throw new DocumentSigningException("The DocuSign private key could not be read. It must be the whole RSA private key in PEM format, including the BEGIN and END lines.");
         }
-        return unsigned + "." + Base64Url.EncodeToString(rsa.SignData(Encoding.ASCII.GetBytes(unsigned), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        using (rsa)
+            return unsigned + "." + Base64Url.EncodeToString(rsa.SignData(Encoding.ASCII.GetBytes(unsigned), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
     }
 
     private static async Task<string> DescribeSignInFailureAsync(HttpResponseMessage response, CancellationToken ct)

@@ -63,11 +63,9 @@ public class ContractSigningController : ControllerBase
         {
             var signing = await _signing.GetActiveAsync(ct);
             var settings = await _signingSettings.GetForAsync(signing.Name, ct);
-            var templateId = string.IsNullOrWhiteSpace(dto?.TemplateId) ? settings.TemplateIdFor(contract.Version) : dto.TemplateId.Trim();
-            if (string.IsNullOrWhiteSpace(templateId))
-                return BadRequest(contract.Version > 0
-                    ? "The Document Signing amendment template has not been set."
-                    : "The Document Signing contract template has not been set.");
+            var (configured, problem) = await ChooseTemplateAsync(contract, signing.Name, dto, ct);
+            if (problem is not null) return BadRequest(problem);
+            var templateId = configured?.TemplateId ?? dto!.TemplateId!.Trim();
 
             var recipients = HotelRecipients(contract.Hotel, settings.RecipientRole);
             // An amendment is compared with the version before it (cancelled rooms = previous count minus this count).
@@ -80,7 +78,8 @@ public class ContractSigningController : ControllerBase
             var paidByCard = await _db.LookupValues.AsNoTracking()
                 .Where(l => l.Category == LookupCategory.PaymentMethod && l.Code == contract.PaymentMethod)
                 .Select(l => (bool?)l.IsCard).FirstOrDefaultAsync(ct);
-            var values = SigningFieldMapping.Apply(ContractSigningTokens.Build(contract, dto?.Notes, previous, originalRequestId, paidByCard), settings.FieldMapping);
+            var values = SigningFieldMapping.Apply(ContractSigningTokens.Build(contract, dto?.Notes, previous, originalRequestId, paidByCard),
+                SigningFieldMapping.Parse(configured?.FieldMapping));
 
             // Best effort: what the template actually defines. Never blocks creation.
             SigningTemplateDetails? template = null;
@@ -123,6 +122,53 @@ public class ContractSigningController : ControllerBase
             await _db.SaveChangesAsync(ct);
             return StatusCode(StatusCodes.Status502BadGateway, ex.Message);
         }
+    }
+
+    /// <summary>Admin-only. The active tool's templates, and which one this contract's document is created from unless another is chosen.</summary>
+    [HttpGet("{id:int}/signing-templates")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<ActionResult<ContractTemplateOptionsDto>> GetSigningTemplates(int id, CancellationToken ct)
+    {
+        var contract = await _db.Contracts.AsNoTracking().Include(c => c.LodgingRequests).FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (contract is null) return NotFound();
+        if (_signing is null) return StatusCode(StatusCodes.Status503ServiceUnavailable, "Document signing is not available.");
+        try
+        {
+            var provider = (await _signing.GetActiveAsync(ct)).Name;
+            var templates = await TemplatesAsync(provider, ct);
+            var use = ContractTemplateUse.For(contract);
+            var matching = ContractTemplateUse.Matching(templates, use);
+            return new ContractTemplateOptionsDto(provider, use, matching.Count == 1 ? matching[0].Id : null, templates.Select(t => t.ToDto()).ToList());
+        }
+        catch (DocumentSigningException ex)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, ex.Message);
+        }
+    }
+
+    private Task<List<ContractTemplate>> TemplatesAsync(string provider, CancellationToken ct) =>
+        _db.ContractTemplates.AsNoTracking().Where(t => t.Provider == provider).OrderBy(t => t.Id).ToListAsync(ct);
+
+    /// <summary>The template to create from, or what is wrong. Both are null when the request names a tool template that is not set up in the app.</summary>
+    private async Task<(ContractTemplate? Template, string? Problem)> ChooseTemplateAsync(Contract contract, string provider, CreateSigningDocumentDto? dto, CancellationToken ct)
+    {
+        var templates = await TemplatesAsync(provider, ct);
+        var use = ContractTemplateUse.For(contract);
+        var matching = ContractTemplateUse.Matching(templates, use);
+
+        if (dto?.ContractTemplateId is { } chosen)
+            return templates.FirstOrDefault(t => t.Id == chosen) is { } template ? (template, null) : (null, $"The chosen template is not set up for {provider}.");
+        if (!string.IsNullOrWhiteSpace(dto?.TemplateId))
+        {
+            var templateId = dto.TemplateId.Trim();
+            return (matching.Concat(templates).FirstOrDefault(t => t.TemplateId == templateId), null);
+        }
+        return matching.Count switch
+        {
+            1 => (matching[0], null),
+            0 => (null, $"No {provider} template is set up for {ContractTemplateUse.Describe(use)}. Add one under Signing Provider on the Settings page."),
+            _ => (null, $"More than one {provider} template is set up for {ContractTemplateUse.Describe(use)}. Choose one."),
+        };
     }
 
     /// <summary>
