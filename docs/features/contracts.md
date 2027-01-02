@@ -162,7 +162,7 @@ from the tool that holds it and saves the status on the contract (`SigningStatus
 The response is `{ checked, skipped, failed }`. The status is also on `GET /api/contracts` as `signingStatus`.
 
 The credentials are kept in Key Vault (`DocumentSigning--ApiKey` for PandaDoc, `DocuSign--*` for [DocuSign](../setup.md#docusign)), set with [`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1);
-they are never on the Settings page. The Settings page holds each tool's templates, for PandaDoc: `DocumentSigningContractTemplateId` (the template for the initial
+they are never on the Settings page. The Settings page holds each tool's templates, under *Signing Provider*, which shows those of the tool chosen there. For PandaDoc: `DocumentSigningContractTemplateId` (the template for the initial
 contract, version 0), `DocumentSigningAmendmentTemplateId` (the template for an amendment, version 1 or later), and
 `DocumentSigningRecipientRole` (the template role the hotel contact is assigned to; it must match the role name on both templates; defaults
 to `Hotel`).

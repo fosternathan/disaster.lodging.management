@@ -15,7 +15,7 @@ the Read-Only Group were removed from this table.
 | Requestor Groups | Optional Entra ID group object IDs (separated by `;`) that narrow the Requestor drop-down on a lodging request; blank lists everyone in the tenant |
 | Email From | The sender address for outbound email, including sign-in codes and invitations |
 | Mailbox Import Enabled / Poll Minutes | Whether, and how often, the staff request mailbox is checked |
-| Signing Provider | The tool new contract documents are created in: PandaDoc (the default) or DocuSign. Takes effect at once |
+| Signing Provider | The tool new contract documents are created in: PandaDoc (the default) or DocuSign. Takes effect at once. Editing it shows the chosen tool's settings (the next three rows) below the choice, and one **Save** covers both. The other tool's settings keep their values. Searching the table for one of them finds this row |
 | PandaDoc / DocuSign Contract Template and Amendment Template | Each tool's template IDs for the initial contract and for an amendment |
 | PandaDoc / DocuSign Hotel Recipient Role | The template role the hotel contact is given; *Hotel* when blank |
 | PandaDoc / DocuSign Field Mapping | Template names to fill with an app value, one `Template Field = App.Value` per line. Only needed for names the app does not match by itself; checked when saved. See [Filling a template](contracts.md#filling-a-template) |

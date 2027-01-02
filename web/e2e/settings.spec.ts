@@ -5,19 +5,17 @@ import { actAs, api, getSetting, setSetting, uniqueValue } from './helpers';
 // connection details and the PandaDoc and DocuSign credentials are in Key Vault, so they are not listed here.
 const KNOWN_ROWS: [key: string, name: string][] = [
   ['DRResEmailTo', 'DR Reservation Email To'],
-  ['DocumentSigningAmendmentTemplateId', 'PandaDoc Amendment Template'],
-  ['DocumentSigningContractTemplateId', 'PandaDoc Contract Template'],
-  ['DocumentSigningRecipientRole', 'PandaDoc Hotel Recipient Role'],
-  ['PandaDocFieldMapping', 'PandaDoc Field Mapping'],
   ['DocumentSigningProvider', 'Signing Provider'],
-  ['DocuSignContractTemplateId', 'DocuSign Contract Template'],
-  ['DocuSignAmendmentTemplateId', 'DocuSign Amendment Template'],
-  ['DocuSignRecipientRole', 'DocuSign Hotel Recipient Role'],
-  ['DocuSignFieldMapping', 'DocuSign Field Mapping'],
   ['EmailFrom', 'Email From'],
   ['MailboxImportEnabled', 'Mailbox Import Enabled'],
   ['MailboxImportPollMinutes', 'Mailbox Import Poll Minutes'],
 ];
+
+// Edited under Signing Provider, and shown only while their tool is the one chosen there.
+const SIGNING_ROWS: Record<'PandaDoc' | 'DocuSign', string[]> = {
+  PandaDoc: ['PandaDoc Contract Template', 'PandaDoc Amendment Template', 'PandaDoc Hotel Recipient Role', 'PandaDoc Field Mapping'],
+  DocuSign: ['DocuSign Contract Template', 'DocuSign Amendment Template', 'DocuSign Hotel Recipient Role', 'DocuSign Field Mapping'],
+};
 
 const editor = (page: Page, key: string) => page.getByRole('region', { name: `Edit ${key}` });
 
@@ -37,6 +35,39 @@ test.describe('Settings (admin)', () => {
     await expect(page.getByText('Roles', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Disaster Response Feature Flags')).toHaveCount(0);
     await expect(page.getByRole('region', { name: /^Edit / })).toHaveCount(0);
+  });
+
+  test('the signing provider shows the chosen tool\'s settings below it and saves both together', async ({ page, request }) => {
+    const provider = await getSetting(request, 'DocumentSigningProvider');
+    const template = await getSetting(request, 'DocuSignContractTemplateId');
+    const nextTemplate = `e2e-${Date.now()}`;
+    const panel = editor(page, 'DocumentSigningProvider');
+    const expectOnly = async (shown: 'PandaDoc' | 'DocuSign', hidden: 'PandaDoc' | 'DocuSign') => {
+      for (const name of SIGNING_ROWS[shown]) await expect(panel.getByRole('textbox', { name, exact: true })).toBeVisible();
+      for (const name of SIGNING_ROWS[hidden]) await expect(panel.getByRole('textbox', { name, exact: true })).toHaveCount(0);
+    };
+    try {
+      await setSetting(request, provider.id, 'PandaDoc');
+      await page.reload();
+      await expect(page.getByRole('cell', { name: 'Signing Provider', exact: true })).toBeVisible();
+      for (const name of [...SIGNING_ROWS.PandaDoc, ...SIGNING_ROWS.DocuSign]) await expect(page.getByRole('cell', { name, exact: true })).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Edit DocumentSigningProvider' }).click();
+      await expectOnly('PandaDoc', 'DocuSign');
+      await panel.getByRole('combobox', { name: 'Signing Provider' }).click();
+      await page.getByRole('option', { name: 'DocuSign' }).click();
+      await expectOnly('DocuSign', 'PandaDoc');
+
+      await panel.getByRole('textbox', { name: 'DocuSign Contract Template' }).fill(nextTemplate);
+      await panel.getByRole('button', { name: 'Save' }).click();
+      await expect(panel).toBeHidden();
+
+      expect((await getSetting(request, 'DocumentSigningProvider')).value).toBe('DocuSign');
+      expect((await getSetting(request, 'DocuSignContractTemplateId')).value).toBe(nextTemplate);
+    } finally {
+      await setSetting(request, template.id, template.value);
+      await setSetting(request, provider.id, provider.value || 'PandaDoc');
+    }
   });
 
   test('search narrows the table by key', async ({ page }) => {
