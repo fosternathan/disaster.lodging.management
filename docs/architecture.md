@@ -29,7 +29,7 @@ scripts/                     developer and deployment tooling:
                              setup-maps-key.mjs      copies the Azure Maps key to user-secrets and .env (task setup:maps)
                              Set-AzureTenant.ps1     one-time Azure + GitHub setup for a tenant or subscription
                              Set-PbiReaderPassword.ps1  sets the pbi-reader-password Key Vault secret
-                             Set-AppSecrets.ps1      sets the environment's credentials in Key Vault (email, PandaDoc, SQL admin)
+                             Set-AppSecrets.ps1      sets the environment's credentials in Key Vault (email, PandaDoc, DocuSign, SQL admin)
 Taskfile.yml                 developer commands (see setup.md)
 ```
 
@@ -74,7 +74,7 @@ Enums (see `LodgingOps.Domain/Enums/Enums.cs`): `ClientStatus`, `LodgingRequestA
   The destination opens its edit dialog and shows a breadcrumb ("Back to …"). Closing the dialog or using the breadcrumb returns
   to the originating screen — and, from a Disaster Response, to the same tab. See [Data grids](features/data-grids.md).
 - **Document storage** — local disk (`App_Data`) in development, Azure Blob Storage when `Storage:Provider=AzureBlob`.
-- **Credentials** — the SMTP and IMAP usernames and passwords and the PandaDoc API key live in the environment's Key Vault, not in
+- **Credentials** — the SMTP and IMAP usernames and passwords, the PandaDoc API key and the DocuSign app's credentials live in the environment's Key Vault, not in
   the `AppSettings` table. The API loads them at startup with its managed identity (`KeyVaultSecretLoader`); locally they come
   from user-secrets. A credential that is still `CHANGE-ME` counts as not set. Any secret setting stored in the database is
   encrypted with `ISecretProtector` (ASP.NET Core Data Protection, `enc:v1:…`); none are used today. The key ring is kept outside the
@@ -134,7 +134,7 @@ REST under `/api`. Swagger is at `/swagger` in Development; the table groups eve
 | Administration | `settings`, `users`, `roles`, `deleted-items`, `test-data` (Development/Test only) |
 | Logs | `audit-logs`, `security-logs`, `import-log` |
 | Session | `auth`, `me`, `me/preferences` |
-| E-signature | `signing`, `contracts/{id}/signing-*` |
+| E-signature | `signing` (`providers`, `values`, `templates`, `templates/{id}`, `templates/{id}/fields`, `documents`), `contracts/{id}/signing-*` |
 
 Swagger is at `/swagger` in
 Development. Reads are open to every role; writes require FullAccess or Admin (Admin only where stated in

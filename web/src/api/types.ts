@@ -336,7 +336,7 @@ export interface Contract {
   additionalTaxes?: ContractTax[];
   status: ContractStatus;
   envelopeId?: string | null;
-  /** The document's last-seen PandaDoc status ("draft", "sent", "completed", ...); null when there is no document or it has not been checked yet. */
+  /** The document's last-seen signing status ("draft", "sent", "completed", ...); null when there is no document or it has not been checked yet. */
   signingStatus?: string | null;
   signingStatusCheckedAtUtc?: string | null;
   /** Concurrency token: send it back with an edit so a save made from an out-of-date copy is rejected (409) rather than overwriting. */
@@ -506,7 +506,7 @@ export interface RoomNumberHistoryEntry {
   changedAtUtc: string;
 }
 
-/** A document held by the signing tool (PandaDoc); `url` opens it in the tool's own web app. */
+/** A document held by the signing tool (PandaDoc or DocuSign); `url` opens it in the tool's own web app. */
 export interface SigningDocument {
   id: string;
   name: string;

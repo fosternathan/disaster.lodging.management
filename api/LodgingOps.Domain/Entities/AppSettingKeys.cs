@@ -2,7 +2,7 @@ namespace LodgingOps.Domain.Entities;
 
 /// <summary>
 /// The settings the app keeps in the database and shows on the Settings page. Add an entry here to introduce a new setting.
-/// Credentials and the email, mailbox-import and PandaDoc settings are not here: they are environment configuration in Key
+/// Credentials (including the PandaDoc and DocuSign ones) and the email and mailbox-import settings are not here: they are environment configuration in Key
 /// Vault (see LodgingOps.Domain.Secrets.AppSecrets). Who may sign in, and with which role, is managed on the Users page
 /// (AppUser), not here.
 /// </summary>
@@ -23,11 +23,20 @@ public static class AppSettingKeys
     public const string MailboxImportEnabled = "MailboxImportEnabled";
     public const string MailboxImportPollMinutes = "MailboxImportPollMinutes";
 
-    // Document signing: the templates a contract and an amendment are created from, and the template role for the hotel.
-    // The API key is configuration (Key Vault), see AppSecrets.
+    // Document signing: which tool is used, and for each tool the templates a contract and an amendment are created from, the
+    // template role for the hotel, and the template names that need to be mapped to an app value. The credentials are
+    // configuration (Key Vault), see AppSecrets. The DocumentSigning* template keys are PandaDoc's; they predate DocuSign.
+    public const string DocumentSigningProvider = "DocumentSigningProvider";
     public const string DocumentSigningContractTemplateId = "DocumentSigningContractTemplateId";
     public const string DocumentSigningAmendmentTemplateId = "DocumentSigningAmendmentTemplateId";
     public const string DocumentSigningRecipientRole = "DocumentSigningRecipientRole";
+    public const string PandaDocFieldMapping = "PandaDocFieldMapping";
+    public const string DocuSignContractTemplateId = "DocuSignContractTemplateId";
+    public const string DocuSignAmendmentTemplateId = "DocuSignAmendmentTemplateId";
+    public const string DocuSignRecipientRole = "DocuSignRecipientRole";
+    public const string DocuSignFieldMapping = "DocuSignFieldMapping";
+
+    private const string MappingHelp = " One per line, as Template Field = App.Value (for example: Lodging Property = Hotel.Name). Only needed for names the app does not match by itself. The app values are listed at /api/signing/values.";
 
     /// <summary>The value of MailboxImport:AuthMethod that signs in as the API's Azure identity (no password).</summary>
     public const string AuthMethodOAuth = "OAuth";
@@ -42,9 +51,15 @@ public static class AppSettingKeys
         (EmailFrom, "Email From", "Mailbox that outbound application email is sent from."),
         (MailboxImportEnabled, "Mailbox Import Enabled", "True to poll the mailbox for staff lodging request emails."),
         (MailboxImportPollMinutes, "Mailbox Import Poll Minutes", "How often, in minutes, the mailbox is checked. Defaults to 5."),
+        (DocumentSigningProvider, "Signing Provider", "The tool new contract documents are created in: PandaDoc or DocuSign. Documents already created stay with the tool that made them."),
         (DocumentSigningContractTemplateId, "PandaDoc Contract Template", "Template (ID) the initial contract (version 0) document is created from."),
         (DocumentSigningAmendmentTemplateId, "PandaDoc Amendment Template", "Template (ID) a contract amendment (version 1 or later) document is created from."),
         (DocumentSigningRecipientRole, "PandaDoc Hotel Recipient Role", "Template role given to the hotel contact when a document is created. Defaults to Hotel."),
+        (PandaDocFieldMapping, "PandaDoc Field Mapping", "PandaDoc variables and merge fields to fill with an app value." + MappingHelp),
+        (DocuSignContractTemplateId, "DocuSign Contract Template", "Template (ID) the initial contract (version 0) envelope is created from."),
+        (DocuSignAmendmentTemplateId, "DocuSign Amendment Template", "Template (ID) a contract amendment (version 1 or later) envelope is created from."),
+        (DocuSignRecipientRole, "DocuSign Hotel Recipient Role", "Template role given to the hotel contact when an envelope is created. Defaults to Hotel."),
+        (DocuSignFieldMapping, "DocuSign Field Mapping", "DocuSign fields (by Data Label) to fill with an app value." + MappingHelp),
     ];
 
     /// <summary>
@@ -53,6 +68,7 @@ public static class AppSettingKeys
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> InitialValues = new Dictionary<string, string>
     {
+        [DocumentSigningProvider] = SigningProviders.Default,
         [WelcomeMessage] =
             "<h2>Welcome to the Disaster Lodging Management Tool</h2>" +
             "<p>Your one place to request, track and manage lodging for disaster response clients. Thank you for the work you do to support the people we serve.</p>" +

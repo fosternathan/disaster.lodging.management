@@ -194,7 +194,7 @@ export function ContractsListPage() {
   const sortColumn = (sorting[0]?.id as SortColumn | undefined) ?? 'startDate';
   const sortDirection: 'ascending' | 'descending' = sorting[0]?.desc ? 'descending' : 'ascending';
 
-  // Ask PandaDoc for each contract's current document status when the grid opens and every few minutes after. The API skips
+  // Ask the signing tool for each contract's current document status when the grid opens and every few minutes after. The API skips
   // contracts with no document and those already completed, so this stays cheap; a failure just leaves the old statuses.
   useEffect(() => {
     const refresh = () => refreshSigningStatus.mutate();
@@ -263,7 +263,7 @@ export function ContractsListPage() {
       { id: 'lodgingRequestCount', accessorFn: (row) => row.kind === 'contract' ? row.contract.lodgingRequestCount : row.parentContract.lodgingRequestCount, header: 'Nbr. Lodging Requests', filterFn: 'inNumberRange', meta: { filterVariant: 'number' }, size: 130 },
       { id: 'availability', accessorFn: (row) => row.kind === 'contract' ? row.contract.availability : row.amendment.availability, header: 'Status', enableColumnFilter: false, size: 100 },
       { id: 'status', accessorFn: (row) => row.kind === 'contract' ? row.contract.status : row.amendment.status, header: 'Signed Status', enableColumnFilter: false, size: 110 },
-      { id: 'pandaDocStatus', accessorFn: (row) => row.kind === 'contract' && row.contract.signingStatus ? formatSigningStatus(row.contract.signingStatus) : '', header: 'PandaDoc Status', filterFn: 'includesString', size: 150 },
+      { id: 'pandaDocStatus', accessorFn: (row) => row.kind === 'contract' && row.contract.signingStatus ? formatSigningStatus(row.contract.signingStatus) : '', header: 'Signing Status', filterFn: 'includesString', size: 150 },
     ],
     [disasterResponses],
   );
@@ -446,7 +446,7 @@ export function ContractsListPage() {
       {createSigningDocument.data?.warnings?.length ? (
         <MessageBar intent="warning" style={{ marginBottom: 12 }}>
           <MessageBarBody>
-            The PandaDoc draft was created, but check it:
+            The draft was created, but check it:
             <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
               {createSigningDocument.data.warnings.map((w) => <li key={w}>{w}</li>)}
             </ul>
@@ -524,7 +524,7 @@ export function ContractsListPage() {
               {headerCell('Nbr. Lodging Requests', 'lodgingRequestCount')}
               {headerCell('Status', 'availability')}
               {headerCell('Signed Status', 'status')}
-              {headerCell('PandaDoc Status', 'pandaDocStatus')}
+              {headerCell('Signing Status', 'pandaDocStatus')}
             </TableRow>
           </TableHeader>
           <TableBody>

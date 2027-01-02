@@ -29,6 +29,7 @@
   <ItemGroup>
     <ProjectReference Include="..\LodgingOps.Application\LodgingOps.Application.csproj" />
     <ProjectReference Include="..\LodgingOps.Infrastructure\LodgingOps.Infrastructure.csproj" />
+    <ProjectReference Include="..\LodgingOps.Signing.DocuSign\LodgingOps.Signing.DocuSign.csproj" />
     <ProjectReference Include="..\LodgingOps.Signing.PandaDoc\LodgingOps.Signing.PandaDoc.csproj" />
     <ProjectReference Include="..\LodgingOps.Domain\LodgingOps.Domain.csproj" />
   </ItemGroup>

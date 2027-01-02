@@ -58,7 +58,7 @@ public class RefreshSigningStatusTests
     }
 
     private static ContractSigningController Controller(ApplicationDbContext db, Tool? tool) =>
-        new(db, new TestCurrentUser(), NullLogger<ContractSigningController>.Instance, tool, null);
+        new(db, new TestCurrentUser(), NullLogger<ContractSigningController>.Instance, SigningTools.Of(tool), null);
 
     private static Contract Seeded(ApplicationDbContext db, int contractId, string? envelope, string? status = null)
     {
@@ -133,7 +133,7 @@ public class RefreshSigningStatusTests
         var fresh = Seeded(db, 1, "doc-1", "sent");
         fresh.SigningStatusCheckedAtUtc = DateTime.UtcNow.AddSeconds(-10);
         var stale = Seeded(db, 2, "doc-2", "sent");
-        stale.SigningStatusCheckedAtUtc = DateTime.UtcNow - ContractSigningController.MinRefreshInterval - TimeSpan.FromSeconds(5);
+        stale.SigningStatusCheckedAtUtc = DateTime.UtcNow - ((IDocumentSigningProvider)new Tool()).StatusCheckInterval - TimeSpan.FromSeconds(5);
         db.SaveChanges();
         var tool = new Tool { Statuses = { ["doc-1"] = "document.viewed", ["doc-2"] = "document.viewed" } };
 

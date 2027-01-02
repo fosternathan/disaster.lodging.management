@@ -26,6 +26,7 @@ public class ContractConfiguration : IEntityTypeConfiguration<Contract>
         builder.Property(c => c.DirectBillPoNumber).HasMaxLength(255);
         builder.Property(c => c.ConfirmationNumber).HasMaxLength(255);
         builder.Property(c => c.EnvelopeId).HasMaxLength(255);
+        builder.Property(c => c.SigningProvider).HasMaxLength(20);
         builder.Property(c => c.SigningStatus).HasMaxLength(50);
         builder.Property(c => c.SignedDocumentPath).HasMaxLength(500);
         builder.Property(c => c.ErrorMessage).HasColumnType("nvarchar(max)");

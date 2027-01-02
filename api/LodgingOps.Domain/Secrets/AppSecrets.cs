@@ -2,7 +2,7 @@ namespace LodgingOps.Domain.Secrets;
 
 /// <summary>
 /// Environment configuration the API reads from configuration rather than from the database: credentials and the email,
-/// mailbox-import and PandaDoc settings. In Azure they live in the environment's Key Vault (set with
+/// mailbox-import settings, and the PandaDoc and DocuSign credentials. In Azure they live in the environment's Key Vault (set with
 /// scripts/Set-AppSecrets.ps1) and are loaded at startup; locally they come from user secrets or environment variables under
 /// the same configuration keys.
 /// </summary>
@@ -22,7 +22,13 @@ public static class AppSecrets
     public const string MailboxImportAuthMethod = "MailboxImport:AuthMethod";
     public const string MailboxImportUsername = "MailboxImport:Username";
     public const string MailboxImportPassword = "MailboxImport:Password";
+    /// <summary>The PandaDoc API key (the name predates DocuSign).</summary>
     public const string DocumentSigningApiKey = "DocumentSigning:ApiKey";
+    public const string DocuSignEnvironment = "DocuSign:Environment";
+    public const string DocuSignIntegrationKey = "DocuSign:IntegrationKey";
+    public const string DocuSignUserId = "DocuSign:UserId";
+    public const string DocuSignAccountId = "DocuSign:AccountId";
+    public const string DocuSignPrivateKey = "DocuSign:PrivateKey";
     /// <summary>The key another application (DIMS) sends to read hotels by DR. DIMS holds the same value under the same name.</summary>
     public const string LodgingApiKey = "LodgingApi:Key";
 
@@ -43,6 +49,11 @@ public static class AppSecrets
         ("MailboxImport--Username", MailboxImportUsername),
         ("MailboxImport--Password", MailboxImportPassword),
         ("DocumentSigning--ApiKey", DocumentSigningApiKey),
+        ("DocuSign--Environment", DocuSignEnvironment),
+        ("DocuSign--IntegrationKey", DocuSignIntegrationKey),
+        ("DocuSign--UserId", DocuSignUserId),
+        ("DocuSign--AccountId", DocuSignAccountId),
+        ("DocuSign--PrivateKey", DocuSignPrivateKey),
         ("LodgingApi--Key", LodgingApiKey),
     ];
 

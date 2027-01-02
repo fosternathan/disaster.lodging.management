@@ -2,6 +2,8 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using LodgingOps.Application.Abstractions;
 using LodgingOps.Infrastructure.Services;
+using LodgingOps.Domain.Secrets;
+using LodgingOps.Signing.DocuSign;
 using LodgingOps.Signing.PandaDoc;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -67,22 +69,25 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Document signing goes through <see cref="IDocumentSigningProvider"/>. To swap PandaDoc for another tool, add a library that
-    /// implements it, add a case here under a new <c>DocumentSigning:Provider</c> value, and set that value in configuration.
+    /// Document signing goes through <see cref="IDocumentSigningProvider"/>. Every tool is registered, and the Signing Provider
+    /// setting picks the one new documents use (<see cref="IDocumentSigningProviders"/>). To add a tool: write a library that
+    /// implements the interface, name it in <c>SigningProviders</c>, give it settings, and register it here.
     /// </summary>
     public static IServiceCollection AddLodgingOpsDocumentSigning(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<IDocumentSigningSettings, SettingsDocumentSigningSettings>();
-        var provider = configuration["DocumentSigning:Provider"] ?? "PandaDoc";
-        switch (provider)
-        {
-            case "PandaDoc":
-                services.AddHttpClient<IDocumentSigningProvider, PandaDocSigningProvider>(client =>
-                    client.BaseAddress = PandaDocSigningProvider.ApiBaseAddress);
-                break;
-            default:
-                throw new InvalidOperationException($"Unknown DocumentSigning:Provider '{provider}'. Supported: PandaDoc.");
-        }
+        services.AddScoped<IDocumentSigningProviders, SettingsDocumentSigningProviders>();
+
+        services.AddHttpClient<PandaDocSigningProvider>(client => client.BaseAddress = PandaDocSigningProvider.ApiBaseAddress);
+        services.AddTransient<IDocumentSigningProvider>(sp => sp.GetRequiredService<PandaDocSigningProvider>());
+
+        string Secret(string key) => AppSecrets.Usable(configuration[key]);
+        services.AddScoped(_ => new DocuSignOptions(Secret(AppSecrets.DocuSignEnvironment), Secret(AppSecrets.DocuSignIntegrationKey),
+            Secret(AppSecrets.DocuSignUserId), Secret(AppSecrets.DocuSignAccountId), Secret(AppSecrets.DocuSignPrivateKey)));
+        services.AddSingleton(_ => new DocuSignAuthenticator(TimeProvider.System));
+        services.AddHttpClient(nameof(DocuSignSigningProvider)).AddTypedClient((http, sp) => new DocuSignSigningProvider(
+            http, sp.GetRequiredService<DocuSignAuthenticator>(), sp.GetRequiredService<DocuSignOptions>(), TimeProvider.System));
+        services.AddTransient<IDocumentSigningProvider>(sp => sp.GetRequiredService<DocuSignSigningProvider>());
         return services;
     }
 }

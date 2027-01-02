@@ -98,22 +98,31 @@ The API reads them at startup, so restart it after changing one. Host examples: 
 - Staff rooms are never assigned, so New staff requests are covered by the contract's own Single, Double and ADA rooms. Requests already Completed keep their rooms, then the oldest is filled first.
 - A New staff request's conference rooms must also be covered, by the contract's conference rooms. Cancelled requests are not changed.
 
-## Contract document in PandaDoc
+## Contract document in the signing tool
+
+Documents are created in **PandaDoc** or **DocuSign**, whichever the *Signing Provider* [setting](settings.md) names. Changing the setting
+affects new documents only: each contract remembers the tool that made its document (`SigningProvider`), so its status is still read from,
+and it is still removed from, that tool.
 
 **Admins only**, and only for a **Draft** contract with no document yet. The **Generate contract** action creates the contract's
-document in PandaDoc from a template: the contract's values fill the template's tokens (`Contract.Id`, `Hotel.Name`,
+document from a template: the contract's values fill the template's tokens (`Contract.Id`, `Hotel.Name`,
 `Rooms.Single.Count`, `Rooms.Single.Rate`, `Contract.StartDate`, ... — see `ContractSigningTokens`) and the hotel's contact email,
-if it has one, is added as a recipient. The PandaDoc document id is saved as the contract's envelope ID and an **admin-only link**
-named *PandaDoc* is added to the contract's Links, opening the document straight in PandaDoc. The document is created, not sent;
-sending it is done in PandaDoc, so the contract stays *Draft*.
+if it has one, is added as a recipient. The document id is saved as the contract's envelope ID and an **admin-only link**
+named after the tool is added to the contract's Links, opening the document there. The document is created, not sent;
+sending it is done in the signing tool, so the contract stays *Draft*.
+
+### Filling a template
 
 Before creating, the app reads the template's real variables, fields and roles and fills each one it has a value for, matching names
 loosely: case, spaces and punctuation are ignored, and the group can be left off when unambiguous (`Hotel Name`, `hotel_name` and
 `Hotel.Name` all fill; `Start Date` fills `Contract.StartDate`; a bare `Name` is ambiguous and is not filled). Anything it could not fill,
-and a missing signer (the hotel needs a contact email), is listed in a warning after generating. `GET /api/signing/templates/{id}`
-shows a template's exact names.
+and a missing signer (the hotel needs a contact email), is listed in a warning after generating. `GET /api/signing/templates/{id}/fields`
+lists a template's fields and the app value that fills each one.
 
-If PandaDoc rejects the call (bad key, unknown template, a recipient role the template lacks, ...) the contract is set to *Error* with
+A name that does not match can be mapped in the tool's **Field Mapping** setting, one per line: `Lodging Property = Hotel.Name`. A mapping wins
+over an automatic match. `GET /api/signing/values` lists the app values.
+
+If the tool rejects the call (bad key, unknown template, a recipient role the template lacks, ...) the contract is set to *Error* with
 the message shown on it; fix the cause and run **Generate contract** again.
 
 Generating requires the contract to have a hotel and at least one lodging request assigned (otherwise the call returns 409).
@@ -127,46 +136,61 @@ The template-named values follow the contract templates' own spellings (`SingleR
   `TotalContractValue` = per-night cost x nights; the contract form's grand total uses the same equation. `NbrContractWeeks` is the number of nights.
 - Amendments: `AmendedContractNumber` is the amendment's own request id and `ContractNbr` is always the contract's version 0 (e.g. `42-0`). `AdditionalNotes` is the text typed in the Generate popup.
 - The document is named `Contract for Emergency Disaster Lodging {Request Id}`, or `... Lodging Amendment {Request Id}` for an amendment.
-- **Dropdowns and checkboxes need a merge field.** PandaDoc's API fills a field only by its *merge field* name (verified: sending the field id does nothing). In the template editor, set each field's merge field to the name the app uses (e.g. `SingleRoomTaxStatus`, `IsExtension`); a field without one is listed in the warning after generating and stays blank. Dropdown values must match an option label exactly (`tax exempt` / `plus tax`).
+- **PandaDoc: dropdowns and checkboxes need a merge field.** PandaDoc's API fills a field only by its *merge field* name (verified: sending the field id does nothing). In the template editor, set each field's merge field to the name the app uses (e.g. `SingleRoomTaxStatus`, `IsExtension`); a field without one is listed in the warning after generating and stays blank. Dropdown values must match an option label exactly (`tax exempt` / `plus tax`).
+
+- **DocuSign: name fields with their Data Label.** DocuSign has no template variables, so every value goes into a field assigned to a recipient role, found by its Data Label (a radio group by its group name). Text, number, date, email, zip, checkbox, drop-down and radio fields can be filled; signatures, signing dates and names are the signer's. A drop-down or radio group is set only when the value is one of its options (either the text or the value); otherwise the warning says so. DocuSign's *pre-fill* fields, which belong to no recipient, are not listed or filled.
 
 ### Removing the document
 
 Once a draft exists, the **Generate** icon becomes **Remove the signing document** (admins, Draft or Error contracts). After a confirmation it
-archives the draft in PandaDoc (`DELETE documents/{id}` - PandaDoc has no separate archive call; a document already gone counts as done),
-removes the admin-only link, clears the envelope ID and error, and sets an Error contract back to Draft. If PandaDoc refuses, the contract is
-left unchanged and the error is shown. Removing also clears the saved PandaDoc status.
+archives the draft in the tool that made it (PandaDoc: `DELETE documents/{id}`, as it has no separate archive call; DocuSign: moved to the recycle bin; a document already gone counts as done),
+removes the admin-only link, clears the envelope ID and error, and sets an Error contract back to Draft. If the tool refuses, the contract is
+left unchanged and the error is shown. A DocuSign envelope that is no longer a draft is refused, because removing it would void it. Removing also clears the saved status.
 
-### PandaDoc status in the grid
+### Signing status in the grid
 
-The contracts grid has a **PandaDoc Status** column (Draft, Sent, Viewed, Waiting approval, Approved, Completed, Declined, ...). When the grid
+The contracts grid has a **Signing Status** column (Draft, Sent, Viewed, Waiting approval, Approved, Completed, Declined, ...). When the grid
 opens, and every 5 minutes while it stays open, it calls `POST /api/contracts/refresh-signing-status`, which reads each contract's document
-from PandaDoc and saves the status on the contract (`SigningStatus`, `SigningStatusCheckedAtUtc`). Rules:
+from the tool that holds it and saves the status on the contract (`SigningStatus`, `SigningStatusCheckedAtUtc`). Rules:
 
 - A contract with **no document** yet is skipped.
 - A document that is **Completed** is skipped from then on, since it can't change again.
-- A document PandaDoc can't return (deleted there, or a placeholder id) is counted as failed and keeps its last status; the other contracts are still checked.
+- A status is read again after one minute for PandaDoc and after 16 minutes for DocuSign, whose API rules allow one check per envelope every 15 minutes.
+- A document the tool can't return (deleted there, or a placeholder id) is counted as failed and keeps its last status; the other contracts are still checked.
 - Amendment rows show a dash; the status belongs to the contract version that holds the document.
 
 The response is `{ checked, skipped, failed }`. The status is also on `GET /api/contracts` as `signingStatus`.
 
-The PandaDoc API key is kept in Key Vault (`DocumentSigning--ApiKey`), set with [`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1);
-it is never on the Settings page. The Settings page holds the templates: `DocumentSigningContractTemplateId` (the template for the initial
+The credentials are kept in Key Vault (`DocumentSigning--ApiKey` for PandaDoc, `DocuSign--*` for [DocuSign](../setup.md#docusign)), set with [`scripts/Set-AppSecrets.ps1`](../../scripts/Set-AppSecrets.ps1);
+they are never on the Settings page. The Settings page holds each tool's templates, for PandaDoc: `DocumentSigningContractTemplateId` (the template for the initial
 contract, version 0), `DocumentSigningAmendmentTemplateId` (the template for an amendment, version 1 or later), and
 `DocumentSigningRecipientRole` (the template role the hotel contact is assigned to; it must match the role name on both templates; defaults
 to `Hotel`).
 
-Admins can also read PandaDoc through `GET /api/signing/templates`, `/api/signing/documents?search=` and `/api/signing/documents/{id}`,
-and create from a specific template with `POST /api/contracts/{id}/signing-document` `{ "templateId": "..." }`.
+DocuSign has the same settings under `DocuSignContractTemplateId`, `DocuSignAmendmentTemplateId` and `DocuSignRecipientRole`.
 
-### Swapping the signing tool
+### API
 
-The API only uses `IDocumentSigningProvider` (`LodgingOps.Application`). PandaDoc is one implementation, in its own library
-(`LodgingOps.Signing.PandaDoc`) that references nothing but the Application project. To use another tool, add a library that
-implements `IDocumentSigningProvider`, add a case for it in the `DocumentSigning:Provider` switch in `Program.cs`, and set that
-configuration value (default `PandaDoc`). The settings, endpoints, tokens, contract link and UI do not change.
+All admin only.
+
+- `GET /api/signing/providers`: the tools, which one is active, and what each still needs (credentials and templates).
+- `GET /api/signing/templates`: the templates. `GET /api/signing/templates/{id}`: one template's roles, variables and fillable fields.
+- `GET /api/signing/templates/{id}/fields`: every field with its type, role, options, whether the app can fill it, and the app value that does.
+- `GET /api/signing/values`: the names of the app's values.
+- `GET /api/signing/documents?search=` and `/api/signing/documents/{id}`: documents in the active tool.
+- `POST /api/contracts/{id}/signing-document` `{ "templateId": "..." }`: create from a specific template.
+
+The template reads use the active tool, or another with `?provider=DocuSign`, so a tool can be set up before it is switched on.
+
+### Adding another signing tool
+
+The API only uses `IDocumentSigningProvider` (`LodgingOps.Application`). PandaDoc (`LodgingOps.Signing.PandaDoc`) and DocuSign
+(`LodgingOps.Signing.DocuSign`) are separate libraries that reference nothing but the Application project. To add a tool, write a library that
+implements the interface, name it in `SigningProviders`, give it settings in `AppSettingKeys` and `SettingsDocumentSigningSettings`, and
+register it in `AddLodgingOpsDocumentSigning`. The endpoints, values and contract link do not change.
 
 > The old placeholder `send-for-signature` endpoint (fake envelope ID) has been removed. Tracking a document's signed/declined state
-> back from PandaDoc (webhooks) is not built yet.
+> back from the signing tool (webhooks) is not built yet.
 
 ## Amendments
 

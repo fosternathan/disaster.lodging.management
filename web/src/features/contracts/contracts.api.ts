@@ -242,7 +242,7 @@ export function useEmailReservationReport() {
 }
 
 /**
- * Admin-only. Creates the contract's document in the signing tool (PandaDoc) from a template and adds an admin-only
+ * Admin-only. Creates the contract's document in the signing tool (PandaDoc or DocuSign) from a template and adds an admin-only
  * link to it on the contract. Uses the default template from Settings unless `templateId` is given.
  */
 export function useCreateSigningDocument() {
@@ -270,7 +270,7 @@ export interface RefreshSigningStatusResult {
 }
 
 /**
- * Asks the API to read each contract's current PandaDoc status and save it. Contracts with no document, and those whose
+ * Asks the API to read each contract's current signing status and save it. Contracts with no document, and those whose
  * document is already completed, are skipped by the API. Refreshes the grid afterwards so the new statuses show.
  */
 export function useRefreshSigningStatus() {

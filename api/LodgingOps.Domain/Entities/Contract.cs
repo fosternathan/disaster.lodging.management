@@ -83,8 +83,11 @@ public class Contract : AuditableEntity
     public DateOnly? HotelSignedDate { get; set; }
     public DateOnly? RedCrossSignedDate { get; set; }
 
-    /// <summary>DocuSign (or equivalent) envelope ID once sent for signature.</summary>
+    /// <summary>The signing tool's id for this contract's document.</summary>
     public string? EnvelopeId { get; set; }
+
+    /// <summary>The tool that holds the document (see <see cref="SigningProviders"/>), so it is still found after the Signing Provider setting changes.</summary>
+    public string? SigningProvider { get; set; }
 
     /// <summary>The signing tool's last-seen status for the document (e.g. "draft", "sent", "completed"); null until checked or when there is no document. Once "completed" it is no longer re-checked.</summary>
     public string? SigningStatus { get; set; }

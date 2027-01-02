@@ -77,7 +77,7 @@ export function RemoveSigningDocumentDialog({ target, isPending, onClose, onRemo
         <DialogBody>
           <ThemedDialogTitle className={styles.dangerTitle} style={{ color: tokens.colorPaletteRedForeground1 }}>Remove signing document?</ThemedDialogTitle>
           <DialogContent>
-            This archives the draft for contract {target?.label} in PandaDoc and clears its link, so a new document can be generated.
+            This archives the draft for contract {target?.label} in the signing tool and clears its link, so a new document can be generated.
           </DialogContent>
           <DialogActions>
             <Button appearance="secondary" onClick={onClose}>Cancel</Button>

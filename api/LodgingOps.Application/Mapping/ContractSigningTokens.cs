@@ -7,6 +7,12 @@ namespace LodgingOps.Application.Mapping;
 /// <summary>Builds the values that fill a signing template's placeholders from a Contract. Provider-neutral.</summary>
 public static class ContractSigningTokens
 {
+    private static readonly Lazy<IReadOnlySet<string>> Names = new(() =>
+        Build(new Contract { LodgingRequests = [new LodgingRequest()] }, previous: new Contract()).Keys.ToHashSet());
+
+    /// <summary>The name of every value the app can put on a template, including the ones only an amendment has.</summary>
+    public static IReadOnlySet<string> ValueNames => Names.Value;
+
     /// <summary>Requires <c>Hotel</c> and <c>DisasterResponse</c> to be loaded on the contract.</summary>
     /// <param name="originalRequestId">The request that first established the contract, from any of its versions; defaults to the one on this version.</param>
     public static Dictionary<string, string> Build(Contract c, string? additionalNotes = null, Contract? previous = null, string? originalRequestId = null, bool? paidByCard = null)
